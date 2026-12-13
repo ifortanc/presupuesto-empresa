@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  const K = { hash: 'pin:hash', sal: 'pin:sal', min: 'pin:minutos', fallos: 'pin:fallos', espera: 'pin:espera' };
+  const K = { hash: 'empresa:pin:hash', sal: 'empresa:pin:sal', min: 'empresa:pin:minutos', fallos: 'empresa:pin:fallos', espera: 'empresa:pin:espera' };
   const MAX_FALLOS = 10;
   const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 

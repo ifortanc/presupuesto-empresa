@@ -3,7 +3,7 @@
  * Siempre pide primero la versión de internet (así cada cambio publicado llega a la web y a la app a la vez)
  * y solo si no hay conexión usa la última copia guardada. Nunca guarda datos: OneDrive y Microsoft no pasan por aquí.
  */
-const CACHE = 'presupuesto-casa';
+const CACHE = 'presupuesto-empresa';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

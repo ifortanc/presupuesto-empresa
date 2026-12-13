@@ -28,7 +28,7 @@ const srv = http.createServer((req, res) => {
 }).listen(WEB, '127.0.0.1');
 
 const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'presupuesto-prueba-'));
-const nav = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', `--remote-debugging-port=${CDP}`, `--user-data-dir=${perfil}`, '--window-size=1400,900', 'about:blank'], { stdio: 'ignore' });
+const nav = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', '--disable-component-extensions-with-background-pages', `--remote-debugging-port=${CDP}`, `--user-data-dir=${perfil}`, '--window-size=1400,900', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fallos = 0;
 const salir = () => { try { nav.kill(); } catch {} srv.close(); setTimeout(() => { try { fs.rmSync(perfil, { recursive: true, force: true }); } catch {} process.exit(fallos ? 1 : 0); }, 800); };
@@ -48,7 +48,11 @@ const paso = async (n, f) => { try { console.log('OK   ', n, (await f()) ?? '');
 await send('Runtime.enable'); await send('Page.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.alert = () => {}; window.confirm = () => true;' });
 await ir();
-await ev(`localStorage.clear(); localStorage.setItem('ui:anio', '2027'); localStorage.setItem('ui:plegado', '[]');`);
+await ev(`localStorage.clear(); localStorage.setItem('empresa:ui:anio', '2027'); localStorage.setItem('empresa:ui:plegado', '[]');`);
+// Datos de «casa» en el mismo origen (como pasará en ifortanc.github.io): al acabar tienen que seguir igual.
+const CASA = { 'presupuesto:catalogo.json': '{"de":"casa"}', 'presupuesto:anio-2027.json': '{"de":"casa"}', 'almacen': 'onedrive',
+  'auth:tokens': '{"refresh":"de-casa"}', 'od:carpeta': '{"nombre":"de casa"}', 'pin:hash': 'de-casa', 'ui:vista': 'simulacion', 'ui:anio': '1999' };
+await ev(`Object.entries(${JSON.stringify(CASA)}).forEach(([k, v]) => localStorage.setItem(k, v))`);
 
 await paso('Arranca con los datos de demostración', async () => {
   await ir('', 1800);
@@ -91,22 +95,22 @@ await paso('Huchas: las filas no cambian el saldo y el filtro Tipo las quita y l
   await marcar('hucha', true);
   const con = await ev(`return document.querySelectorAll('.lista-diario tr.fila-hucha').length`);
   comprobar(sin === 0 && con > 0, `filtro Tipo: sin=${sin} con=${con}`);
-  await ev(`localStorage.removeItem('ui:filtros2')`);
+  await ev(`localStorage.removeItem('empresa:ui:filtros2')`);
   return con + ' filas de hucha'; });
 
 await paso('Simulación: un cambio se marca, no llega a Presupuesto y se puede deshacer', async () => {
   // Se cambia el año simulado como lo hace la app (diferencias guardadas en anio.simulacion).
-  await ev(`const a = JSON.parse(localStorage.getItem('presupuesto:anio-2027.json'));
+  await ev(`const a = JSON.parse(localStorage.getItem('empresa:datos:anio-2027.json'));
     const luz = a.conceptos.find(c => c.nombre === 'Luz');
     a.simulacion = { valores: { [luz.id]: { 3: { real: 999 } } } };
-    localStorage.setItem('presupuesto:anio-2027.json', JSON.stringify(a));`);
+    localStorage.setItem('empresa:datos:anio-2027.json', JSON.stringify(a));`);
   await ir('?vista=simulacion');
   const sim = await ev(`return document.body.textContent.includes('999,00')`);
   await ir('?vista=presupuesto');
-  const pres = await ev(`const a = JSON.parse(localStorage.getItem('presupuesto:anio-2027.json')); const luz = a.conceptos.find(c => c.nombre === 'Luz'); return document.querySelector('td[data-concepto="' + luz.id + '"][data-mes="3"]').textContent`);
+  const pres = await ev(`const a = JSON.parse(localStorage.getItem('empresa:datos:anio-2027.json')); const luz = a.conceptos.find(c => c.nombre === 'Luz'); return document.querySelector('td[data-concepto="' + luz.id + '"][data-mes="3"]').textContent`);
   comprobar(sim, 'la simulación no muestra el cambio');
   comprobar(!pres.includes('999'), 'el cambio de la simulación ha llegado a Presupuesto');
-  await ev(`const a = JSON.parse(localStorage.getItem('presupuesto:anio-2027.json')); delete a.simulacion; localStorage.setItem('presupuesto:anio-2027.json', JSON.stringify(a));`);
+  await ev(`const a = JSON.parse(localStorage.getItem('empresa:datos:anio-2027.json')); delete a.simulacion; localStorage.setItem('empresa:datos:anio-2027.json', JSON.stringify(a));`);
   return 'Presupuesto marzo: ' + pres.trim(); });
 
 await paso('Móvil: Presupuesto y Tesorería de un mes', async () => {
@@ -127,7 +131,21 @@ await paso('Instalable como app: manifiesto, iconos y programa sin conexión', a
   comprobar(m.display === 'standalone', 'manifiesto sin standalone');
   comprobar(!errs.length, 'errores de instalación: ' + errs.map(e => e.errorId).join());
   comprobar(sw, 'sin programa de la app (sw.js)');
+  const app = (await send('Page.getAppId')).result.appId;
+  comprobar(app && app.endsWith('/presupuesto-empresa/'), 'identidad de app compartida con casa: ' + app);
   return m.name; });
+
+await paso('Separada de casa: no toca sus datos y todo lo propio lleva «empresa:»', async () => {
+  await ir('?vista=tesoreria', 1800);
+  await ev(`await Bloqueo.fijar('1234'); Bloqueo.quitar(); Bloqueo.minutos = 5;`);
+  const r = await ev(`const casa = ${JSON.stringify(CASA)};
+    return { cambiadas: Object.keys(casa).filter(k => localStorage.getItem(k) !== casa[k]),
+      ajenas: [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter(k => !(k in casa) && !k.startsWith('empresa:')),
+      caches: await caches.keys() }`);
+  comprobar(!r.cambiadas.length, 'ha cambiado datos de casa: ' + r.cambiadas.join());
+  comprobar(!r.ajenas.length, 'claves sin prefijo: ' + r.ajenas.join());
+  comprobar(r.caches.every(c => c === 'presupuesto-empresa'), 'cachés: ' + r.caches.join());
+  return 'cachés: ' + r.caches.join(); });
 
 await paso('Sin errores de JavaScript', async () => { comprobar(!errores.length, errores.join(' | ')); });
 console.log(fallos ? `\n${fallos} prueba(s) con fallo` : '\nTodo bien');

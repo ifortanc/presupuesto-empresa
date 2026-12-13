@@ -1,4 +1,4 @@
-// Servidor local para probar la aplicación en http://localhost:8080/ (hace falta para el inicio de sesión de Microsoft).
+// Servidor local para probar la aplicación en http://localhost:8081/ (hace falta para el inicio de sesión de Microsoft).
 // Uso: node servidor.mjs   (Ctrl+C para parar)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
-const PUERTO = Number(process.argv[2]) || 8080;
+const PUERTO = Number(process.argv[2]) || 8081;
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 http.createServer((req, res) => {

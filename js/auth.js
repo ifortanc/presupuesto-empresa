@@ -7,7 +7,7 @@
 
   const AUTORIDAD = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
   const AMBITOS = 'Files.ReadWrite.All User.Read offline_access';
-  const CLAVE = 'auth:tokens';
+  const CLAVE = 'empresa:auth:tokens';
 
   const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const aleatorio = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -49,7 +49,7 @@
       const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
       const state = aleatorio(16);
       // Se guarda también la vista en la que estaba, para volver a ella.
-      sessionStorage.setItem('auth:pkce', JSON.stringify({ verifier, state, volver: location.search }));
+      sessionStorage.setItem('empresa:auth:pkce', JSON.stringify({ verifier, state, volver: location.search }));
       const q = new URLSearchParams({
         client_id: CONFIG.clientId, response_type: 'code', redirect_uri: redirectUri(), response_mode: 'query',
         scope: AMBITOS, state, code_challenge: challenge, code_challenge_method: 'S256'
@@ -65,8 +65,8 @@
       if (!q.has('code') && !q.has('error')) return false;
       const limpiar = () => history.replaceState(null, '', redirectUri());
       if (q.has('error')) { limpiar(); throw new Error(q.get('error_description') || q.get('error')); }
-      const guardado = JSON.parse(sessionStorage.getItem('auth:pkce') || '{}');
-      sessionStorage.removeItem('auth:pkce');
+      const guardado = JSON.parse(sessionStorage.getItem('empresa:auth:pkce') || '{}');
+      sessionStorage.removeItem('empresa:auth:pkce');
       if (!guardado.state || guardado.state !== q.get('state')) { limpiar(); throw new Error('Respuesta de inicio de sesión no válida. Vuelve a intentarlo.'); }
       await pedirToken({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: redirectUri(), code_verifier: guardado.verifier });
       history.replaceState(null, '', redirectUri() + (guardado.volver || ''));

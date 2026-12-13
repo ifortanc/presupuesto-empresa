@@ -10,7 +10,7 @@
     real: null, // año real (lo que se guarda)
     anios: [],
     calc: null,
-    vista: localStorage.getItem('ui:vista') || 'presupuesto',
+    vista: localStorage.getItem('empresa:ui:vista') || 'presupuesto',
     tab: 'meses',
     mes: new Date().getMonth() + 1
   };
@@ -70,7 +70,7 @@
     if (Auth.configurado() && Auth.disponible() && new URLSearchParams(location.search).has('code')) {
       try {
         recienEntrado = await Auth.manejarRetorno();
-        if (recienEntrado) { localStorage.setItem('auth:habia', '1'); estado('Sesión iniciada'); }
+        if (recienEntrado) { localStorage.setItem('empresa:auth:habia', '1'); estado('Sesión iniciada'); }
       } catch (e) {
         alert('No se ha podido iniciar sesión con Microsoft: ' + e.message);
       }
@@ -88,9 +88,9 @@
    * en la web publicada no se cargan datos de ejemplo sin avisar, sino que se ofrece entrar con Microsoft.
    */
   const ofrecerOneDrive = () => Storage.almacen !== 'onedrive' && Auth.configurado() && Auth.disponible() &&
-    location.protocol === 'https:' && !localStorage.getItem('local:elegido');
+    location.protocol === 'https:' && !localStorage.getItem('empresa:local:elegido');
   function pantallaBienvenida() {
-    pantalla(`<h2>Presupuesto de casa</h2>
+    pantalla(`<h2>Presupuesto de empresa</h2>
       <p>Vuestros datos están en OneDrive. Entra con tu cuenta Microsoft para verlos y editarlos desde este dispositivo.</p>
       <div class="fila-botones">
         <button type="button" class="btn" data-od="empezar">Entrar con Microsoft</button>
@@ -140,7 +140,7 @@
     if (forzado) alert('Se ha fallado el PIN demasiadas veces. Se cierra la sesión de Microsoft en este dispositivo: para volver a entrar hace falta la contraseña de la cuenta.');
     Bloqueo.quitar();
     Auth.salir();
-    localStorage.removeItem('auth:habia');
+    localStorage.removeItem('empresa:auth:habia');
     Auth.entrar('login');
   }
 
@@ -200,11 +200,11 @@
       S.anios = await Storage.aniosDisponibles();
       estado('Datos de prueba cargados');
     }
-    const ultimo = Number(localStorage.getItem('ui:anio'));
+    const ultimo = Number(localStorage.getItem('empresa:ui:anio'));
     await abrirAnio(S.anios.includes(ultimo) ? ultimo : S.anios[S.anios.length - 1]);
     if (Storage.enOneDrive()) {
       estado(`OneDrive · ${OneDrive.carpeta.nombre}`);
-      sessionStorage.removeItem('auth:auto');
+      sessionStorage.removeItem('empresa:auth:auto');
     }
   }
 
@@ -223,7 +223,7 @@
       return true;
     }
     try {
-      if (await Auth.manejarRetorno()) { estado('Sesión iniciada'); localStorage.setItem('auth:habia', '1'); }
+      if (await Auth.manejarRetorno()) { estado('Sesión iniciada'); localStorage.setItem('empresa:auth:habia', '1'); }
     } catch (e) {
       alert('No se ha podido iniciar sesión con Microsoft: ' + e.message);
     }
@@ -247,8 +247,8 @@
    * La primera vez se vuelve a entrar sola: si la sesión de Microsoft sigue abierta, vuelve enseguida.
    */
   function sesionCaducada() {
-    if (Auth.conectado() === false && !sessionStorage.getItem('auth:auto') && localStorage.getItem('auth:habia')) {
-      sessionStorage.setItem('auth:auto', '1');
+    if (Auth.conectado() === false && !sessionStorage.getItem('empresa:auth:auto') && localStorage.getItem('empresa:auth:habia')) {
+      sessionStorage.setItem('empresa:auth:auto', '1');
       Auth.entrar();
       return;
     }
@@ -312,11 +312,11 @@
         return Auth.conectado() ? recargarPagina() : Auth.entrar(true);
       }
       if (acc === 'empezar') { Storage.almacen = 'onedrive'; return Auth.entrar(true); }
-      if (acc === 'local') { Storage.almacen = 'local'; localStorage.setItem('local:elegido', '1'); return recargarPagina(); }
+      if (acc === 'local') { Storage.almacen = 'local'; localStorage.setItem('empresa:local:elegido', '1'); return recargarPagina(); }
       if (acc === 'carpeta') { OneDrive.carpeta = null; return recargarPagina(); }
       if (acc === 'desconectar') {
         if (!confirm('Se cerrará la sesión de Microsoft en este dispositivo y verás los datos guardados en este navegador, que pueden no estar al día. Los datos de OneDrive no se tocan. ¿Continuar?')) return;
-        Auth.salir(); OneDrive.carpeta = null; localStorage.removeItem('auth:habia'); Storage.almacen = 'local'; localStorage.setItem('local:elegido', '1');
+        Auth.salir(); OneDrive.carpeta = null; localStorage.removeItem('empresa:auth:habia'); Storage.almacen = 'local'; localStorage.setItem('empresa:local:elegido', '1');
         return recargarPagina();
       }
       if (acc === 'propia' || acc === 'compartida') {
@@ -346,7 +346,7 @@
   /** Una copia al día de cada archivo en la subcarpeta "copias" de OneDrive. */
   async function copiaDiaria() {
     const hoy = new Date().toISOString().slice(0, 10);
-    const clave = 'od:copia:' + OneDrive.carpeta.itemId;
+    const clave = 'empresa:od:copia:' + OneDrive.carpeta.itemId;
     if (localStorage.getItem(clave) === hoy) return;
     try {
       await OneDrive.guardarCopia(`${hoy}-catalogo.json`, S.catalogo);
@@ -379,7 +379,7 @@
       try { S.anterior = await Storage.leerAnio(a - 1); if (S.anterior) normalizarAnio(S.anterior); } catch { S.anterior = null; }
     }
     S.irAlInicio = true;
-    localStorage.setItem('ui:anio', a);
+    localStorage.setItem('empresa:ui:anio', a);
     render();
   }
 
@@ -640,10 +640,10 @@
   }
 
   // Orden por día de cargo: '' = agrupado por partida; 'asc' / 'desc' = todos los gastos juntos por día.
-  let ordenDia = localStorage.getItem('ui:ordenDia') || '';
+  let ordenDia = localStorage.getItem('empresa:ui:ordenDia') || '';
   function alternarOrden() {
     ordenDia = ({ '': 'asc', asc: 'desc', desc: '' })[ordenDia];
-    localStorage.setItem('ui:ordenDia', ordenDia);
+    localStorage.setItem('empresa:ui:ordenDia', ordenDia);
     render();
   }
   /** Conceptos ordenados por la fecha del mes m (sin mes, por día de cargo); los que no tienen fecha van al final. */
@@ -657,14 +657,14 @@
   const NINGUNO = '__ninguno'; // se han desmarcado todas las casillas: no pasa nada
   const F = (() => {
     let g = {};
-    try { g = JSON.parse(localStorage.getItem('ui:filtros2') || '{}'); } catch { g = {}; }
+    try { g = JSON.parse(localStorage.getItem('empresa:ui:filtros2') || '{}'); } catch { g = {}; }
     const l = v => Array.isArray(v) ? v : [];
     return { cuentas: l(g.cuentas), frecs: l(g.frecs), estados: l(g.estados), tipos: l(g.tipos) };
   })();
   const hayFiltros = () => !!(F.cuentas.length || F.frecs.length || F.estados.length || (enDiario() && F.tipos.length));
   const enDiario = () => S.tab === 'meses' && S.vista !== 'presupuesto';
   function guardarFiltros() {
-    localStorage.setItem('ui:filtros2', JSON.stringify(F));
+    localStorage.setItem('empresa:ui:filtros2', JSON.stringify(F));
     render();
   }
   const en = (lista, v) => !lista.length || lista.includes(v);
@@ -816,11 +816,11 @@
   const COLS = `<colgroup><col style="width:230px"><col style="width:120px"><col style="width:118px"><col style="width:125px"><col style="width:100px"><col style="width:100px">${'<col style="width:86px">'.repeat(12)}<col style="width:108px"></colgroup>`;
 
   // Secciones plegadas; se recuerdan entre visitas.
-  const plegado = new Set(JSON.parse(localStorage.getItem('ui:plegado') || '[]'));
+  const plegado = new Set(JSON.parse(localStorage.getItem('empresa:ui:plegado') || '[]'));
   const estaPlegado = k => plegado.has(k);
   function alternarPlegado(k) {
     if (plegado.has(k)) plegado.delete(k); else plegado.add(k);
-    localStorage.setItem('ui:plegado', JSON.stringify([...plegado]));
+    localStorage.setItem('empresa:ui:plegado', JSON.stringify([...plegado]));
     render();
   }
   const flecha = k => `<span class="flecha" aria-hidden="true">${estaPlegado(k) ? '▸' : '▾'}</span>`;
@@ -2035,7 +2035,7 @@
   function conectarEventos() {
     $('#selAnio').addEventListener('change', e => abrirAnio(Number(e.target.value)));
     document.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', () => {
-      S.vista = b.dataset.vista; localStorage.setItem('ui:vista', S.vista); render();
+      S.vista = b.dataset.vista; localStorage.setItem('empresa:ui:vista', S.vista); render();
     }));
     document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { S.tab = b.dataset.tab; render(); }));
     $('#fab').addEventListener('click', dlgRapido);
@@ -2245,7 +2245,7 @@
     const blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `presupuesto-copia-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `presupuesto-empresa-copia-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -2273,7 +2273,7 @@
     if (!file) return;
     try {
       const obj = JSON.parse(await file.text());
-      if (!obj || obj.formato !== 'presupuesto-casa' || !obj.archivos) throw new Error('El archivo no es una copia de esta aplicación.');
+      if (!obj || obj.formato !== 'presupuesto-empresa' || !obj.archivos) throw new Error('El archivo no es una copia de esta aplicación.');
       const anios = Object.keys(obj.archivos).map(f => /^anio-(\d{4})\.json$/.exec(f)).filter(Boolean).map(m => Number(m[1])).sort();
       if (!anios.length) throw new Error('La copia no contiene ningún año.');
       const cat = obj.archivos['catalogo.json'] || {};
@@ -2297,7 +2297,7 @@
   async function reset() {
     if (!confirm('Se borrarán los datos de este navegador y se cargarán los datos de prueba. ¿Continuar?')) return;
     await Storage.borrarTodo();
-    localStorage.removeItem('ui:anio');
+    localStorage.removeItem('empresa:ui:anio');
     location.reload();
   }
 
