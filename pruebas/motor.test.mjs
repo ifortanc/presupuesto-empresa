@@ -6,12 +6,14 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { ficheroQ43, MOVS } from './q43-inventado.mjs';
 
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 globalThis.window = globalThis;
 require(path.join(raiz, 'js/calc.js'));
 require(path.join(raiz, 'js/demo.js'));
+require(path.join(raiz, 'js/banco.js'));
 const C = globalThis.Calc;
 C.hoy = '2027-06-15'; // fecha fija: las pruebas no dependen del día en que se ejecutan
 
@@ -183,4 +185,63 @@ test('Empezar en blanco: un año sin movimientos, con una cuenta y la partida de
   assert.ok(catalogo.partidas.includes('Extras'));
   assert.equal(C.calcularAnio(catalogo, anio, {}).total.saldoLibre[11], 0);
   assert.deepEqual(C.diario(catalogo, anio, { simulacion: true }), []);
+});
+
+const bytes = t => new TextEncoder().encode(t).buffer;
+
+test('Norma 43: se reconoce por el contenido, con signos, textos y saldo', () => {
+  const r = globalThis.Banco.leer('extracto.txt', bytes(ficheroQ43([['2026-10-01', -650, 'ALQUILER LOCAL INVENTADO'], ['2026-10-05', 2400.25, 'CLIENTE FICTICIO']], { saldo: 1000 })));
+  assert.equal(r.formato.nombre, 'Norma 43 (Q43)');
+  assert.deepEqual(r.movimientos.map(m => [m.fecha, m.importe, m.texto, m.saldo]), [['2026-10-01', -650, 'ALQUILER LOCAL INVENTADO', 350], ['2026-10-05', 2400.25, 'CLIENTE FICTICIO', 2750.25]]);
+});
+
+test('Norma 43: un fichero cortado o con totales que no cuadran se rechaza', () => {
+  const bien = ficheroQ43([['2026-10-01', -650, 'A'], ['2026-10-02', -10, 'B']]);
+  const leerQ = t => globalThis.Banco.leer('x.q43', bytes(t));
+  assert.throws(() => leerQ(bien.split('\r\n').slice(0, 3).join('\r\n')), /incompleto/);
+  const lineas = bien.split('\r\n'); lineas.splice(1, 2);
+  assert.throws(() => leerQ(lineas.join('\r\n')), /no cuadran/);
+});
+
+test('Norma 43 y CSV no se confunden', () => {
+  const r = globalThis.Banco.leer('laboral.csv', bytes('Fecha;Concepto;Importe\n01/10/2026;ALQUILER;-650,00\n'));
+  assert.equal(r.formato.nombre, 'CSV');
+});
+
+test('Proponer conceptos: agrupa, distingue lo mensual, crea, asigna y el extracto siguiente se reconoce solo', () => {
+  const B = globalThis.Banco;
+  const { catalogo, anio } = C.presupuestoEnBlanco(2026, 10);
+  anio.transferencias = [];
+  B.importar(anio, 'principal', B.leer('a.q43', bytes(ficheroQ43(MOVS))).movimientos);
+  const { grupos } = B.proponerConceptos(catalogo, anio);
+  const g = t => grupos.find(x => x.patron.includes(t));
+  assert.equal(grupos.length, 4);
+  assert.deepEqual([g('alquiler').tipo, g('alquiler').frecuencia, g('alquiler').importe, g('alquiler').dia, g('alquiler').partida], ['concepto', 'M', 650, 1, 'Local']);
+  assert.deepEqual([g('telefonia').importe, g('telefonia').partida], [46.7, 'Suministros']);
+  assert.deepEqual([g('seguro').recurrente, g('seguro').frecuencia, g('seguro').partida], [false, 'A', 'Seguros']);
+  assert.equal(g('cliente').tipo, 'ingreso');
+  assert.equal(anio.conceptos.length, 0, 'proponer no cambia nada');
+  B.crearPropuestos(catalogo, anio, grupos.filter(x => x.recurrente));
+  assert.equal(anio.conceptos.length, 2);
+  assert.equal(anio.ingresos.length, 1);
+  assert.equal(anio.movimientosBanco.filter(m => !m.asignado).length, 1, 'solo queda el seguro, que no se marcó');
+  const alquiler = anio.conceptos.find(c => /alquiler/i.test(c.nombre));
+  cerca(C.calcularConcepto(alquiler, anio).meses[9].coste, 650, 'octubre');
+  B.importar(anio, 'principal', [{ fecha: '2026-12-05', importe: 2400, texto: 'CLIENTE FICTICIO SL FRA 130', detalle: '', saldo: null }]);
+  const nuevoMov = anio.movimientosBanco.find(m => m.fecha === '2026-12-05');
+  assert.equal(B.proponerTodos(catalogo, anio)[nuevoMov.id].motivo, 'regla');
+  const sig = C.crearAnioSiguiente(catalogo, anio);
+  assert.equal(sig.conceptos.length, 2, '2027 hereda los conceptos');
+  assert.ok(!sig.sinHuchas && !(sig.mesInicio > 1), '2027 es un año completo');
+});
+
+test('Proponer conceptos: el dinero que pasa entre dos cuentas propias no es gasto ni ingreso', () => {
+  const B = globalThis.Banco;
+  const { catalogo, anio } = C.presupuestoEnBlanco(2026, 10);
+  catalogo.cuentas.push({ id: 'dos', nombre: 'Dos', color: '#000' });
+  const mov = (fecha, importe, texto) => ({ fecha, importe, texto, detalle: '', saldo: null });
+  B.importar(anio, 'principal', [mov('2026-10-03', -500, 'TRANSFERENCIA PROPIA')]);
+  B.importar(anio, 'dos', [mov('2026-10-04', 500, 'TRANSFERENCIA RECIBIDA')]);
+  const r = B.proponerConceptos(catalogo, anio);
+  assert.deepEqual([r.grupos.length, r.traspasos], [0, 1]);
 });

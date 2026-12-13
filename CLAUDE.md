@@ -41,7 +41,7 @@ Pasa las dos pruebas antes de abrir una *pull request*. Si cambias un cálculo o
 | `js/ui.js` | Interfaz (vistas, tablas, diálogos, filtros, móvil). Estado en `S`, filtros en `F`. |
 | `js/storage.js` | Guardado: `Storage.Local` (localStorage) o OneDrive, con la misma interfaz. |
 | `js/onedrive.js`, `js/auth.js`, `js/config.js` | Inicio de sesión Microsoft (PKCE) con las cuentas de Microsoft 365 de la empresa (`clientId` e `inquilino` en `config.js`) y lectura y escritura en OneDrive por Microsoft Graph. Los conflictos se controlan con eTag: se avisa y se recarga, nunca se pisa. |
-| `js/banco.js`, `js/xls.js` | Lectura de extractos (.xls y .csv) y emparejamiento con gastos, ingresos, traspasos y cargos de tarjeta. |
+| `js/banco.js`, `js/xls.js` | Lectura de extractos (.xls, Norma 43 y .csv), propuesta de gastos e ingresos a partir de los movimientos (reglas fijas) y emparejamiento con gastos, ingresos, traspasos y cargos de tarjeta. |
 | `js/bloqueo.js` | PIN por dispositivo. |
 | `js/demo.js` | Datos de demostración de una empresa inventada. |
 | `manifest.webmanifest`, `sw.js`, `iconos/` | App instalable (PWA). `sw.js` pide primero a internet y usa la copia guardada solo sin conexión. |

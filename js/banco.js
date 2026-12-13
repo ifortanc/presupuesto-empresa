@@ -1,6 +1,8 @@
 /*
  * Importación de extractos del banco. Sin DOM y sin servicios externos: todo con reglas fijas.
- *  - leer(nombreArchivo, arrayBuffer): lee un .xls (Caixa, tarjeta Caixa) o .csv (Laboral) y devuelve sus movimientos.
+ *  - leer(nombreArchivo, arrayBuffer): lee un .xls (Caixa, tarjeta Caixa), un fichero Norma 43 o Q43 (Caja Laboral)
+ *    o un .csv (Laboral) y devuelve sus movimientos. El formato se reconoce por el contenido, no por el nombre.
+ *  - proponerConceptos(catalogo, anio) / crearPropuestos: gastos e ingresos que se pueden crear a partir de los movimientos.
  *  - importar(anio, cuentaId, movimientos): los añade al año sin repetir los ya importados.
  *  - proponer(catalogo, anio, mov): a qué corresponde un movimiento (reglas guardadas y coincidencias de importe y fecha).
  *  - asignar / desasignar: aplican la decisión (gasto pagado, extra, ingreso, traspaso, cargo de tarjeta o ignorar).
@@ -50,6 +52,60 @@
     });
   }
 
+  // ---------- Norma 43 (cuaderno 43 de la AEB, «Q43») ----------
+  // Registros de 80 posiciones: 11 cabecera de cuenta, 22 movimiento, 23 textos del movimiento, 33 totales, 88 fin.
+  const CONCEPTOS_Q43 = { '01': 'Reintegro', '02': 'Ingreso', '03': 'Recibo domiciliado', '04': 'Transferencia', '05': 'Préstamo',
+    '06': 'Remesa de efectos', '09': 'Valores', '11': 'Cajero', '12': 'Tarjeta', '13': 'Operación en el extranjero',
+    '14': 'Devolución', '15': 'Nóminas y seguros sociales', '17': 'Intereses y comisiones', '98': 'Anulación' };
+  const esQ43 = t => /^11\d{18}/.test(t);
+  const limpio = s => s.replace(/\s+/g, ' ').trim();
+
+  function q43(t) {
+    let lineas = t.split(/\r?\n/).filter(l => l.trim());
+    if (lineas.length === 1 && lineas[0].length > 80) lineas = lineas[0].match(/.{1,80}/g);
+    const malo = motivo => new Error('El fichero Norma 43 está incompleto o dañado (' + motivo + '). Vuelve a descargarlo.');
+    const cuentas = new Set(), movs = [];
+    let bloque = null, abierto = false;
+    const centimos = (l, ini, n) => { const v = l.slice(ini, ini + n); if (!/^\d+$/.test(v)) throw malo('importe no válido'); return Number(v); };
+    const fechaQ = s => {
+      const m = /^(\d\d)(\d\d)(\d\d)$/.exec(s);
+      if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) throw malo('fecha no válida');
+      return `20${m[1]}-${m[2]}-${m[3]}`;
+    };
+    for (const linea of lineas) {
+      const l = linea.padEnd(80), tipo = l.slice(0, 2);
+      if (tipo === '11') {
+        if (abierto) throw malo('falta el final de una cuenta');
+        abierto = true;
+        cuentas.add(l.slice(2, 20));
+        bloque = { saldo: (l[32] === '1' ? -1 : 1) * centimos(l, 33, 14), debe: 0, haber: 0, nDebe: 0, nHaber: 0 };
+      } else if (tipo === '22') {
+        if (!abierto) throw malo('movimiento sin cuenta');
+        const cargo = l[27] === '1', c = centimos(l, 28, 14);
+        if (cargo) { bloque.debe += c; bloque.nDebe++; } else { bloque.haber += c; bloque.nHaber++; }
+        bloque.saldo += cargo ? -c : c;
+        movs.push({ fecha: fechaQ(l.slice(10, 16)), importe: (cargo ? -c : c) / 100, comun: l.slice(22, 24), ref: limpio(l.slice(64, 80)), textos: [], saldo: bloque.saldo / 100 });
+      } else if (tipo === '23') {
+        const m = movs[movs.length - 1];
+        const texto = limpio(l.slice(4, 42) + l.slice(42, 80));
+        if (m && texto) m.textos.push(texto);
+      } else if (tipo === '33') {
+        if (!abierto) throw malo('final sin cuenta');
+        if (centimos(l, 20, 5) !== bloque.nDebe || centimos(l, 25, 14) !== bloque.debe || centimos(l, 39, 5) !== bloque.nHaber || centimos(l, 44, 14) !== bloque.haber) throw malo('los totales no cuadran');
+        abierto = false;
+      }
+    }
+    if (abierto || !bloque) throw malo('falta el final de la cuenta');
+    if (cuentas.size > 1) throw new Error('El fichero trae varias cuentas. Descarga un fichero por cada cuenta.');
+    const movimientos = movs.map(m => ({
+      fecha: m.fecha, importe: m.importe,
+      texto: m.textos[0] || CONCEPTOS_Q43[m.comun] || m.ref || 'Movimiento',
+      detalle: m.textos.slice(1).join(' '),
+      saldo: m.saldo
+    }));
+    return { formato: { firma: 'q43|' + [...cuentas][0], nombre: 'Norma 43 (Q43)', tarjeta: false }, movimientos };
+  }
+
   /**
    * Lee un extracto. Reconoce las columnas por su cabecera (Fecha, Importe, Concepto/Movimiento/Establecimiento,
    * Más datos, Saldo). En los extractos de tarjeta las compras vienen en positivo: se pasan a negativo.
@@ -63,6 +119,7 @@
     else {
       let t = new TextDecoder('utf-8').decode(u8);
       if (t.includes('�')) t = new TextDecoder('windows-1252').decode(u8);
+      if (esQ43(t)) return q43(t);
       filas = csv(t);
     }
     const h = filas.findIndex(f => f && f.some(x => cab(x) === 'fecha') && f.some(x => cab(x) === 'importe'));
@@ -87,7 +144,8 @@
         saldo: iS >= 0 && !Number.isNaN(numero(f[iS])) ? r2(numero(f[iS])) : null
       });
     }
-    return { formato: { firma: cabs.filter(Boolean).join('|'), tarjeta }, movimientos };
+    const nombreFormato = u8[0] === 0xD0 ? (tarjeta ? 'Excel de tarjeta' : 'Excel (.xls)') : 'CSV';
+    return { formato: { firma: cabs.filter(Boolean).join('|'), nombre: nombreFormato, tarjeta }, movimientos };
   }
 
   // ---------- Importar sin repetir ----------
@@ -364,5 +422,100 @@
     return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
   }
 
-  global.Banco = { leer, importar, proponer, proponerTodos, aportes, asignar, desasignar, crearExtra, crearTraspaso, guardarRegla, reglaPara, patron, previstosSinMovimiento, destinoValido };
+  // ---------- Proponer gastos e ingresos a partir de los movimientos ----------
+  // Reglas fijas: se agrupan los movimientos de la misma cuenta con el mismo texto (sin números).
+  const GENERICAS = new Set('transferencia transf recibo adeudo domiciliacion pago traspaso bizum cargo abono compra tarjeta sepa emitida recibida favor de a en su el la'.split(' '));
+  const PARTIDAS_POR_TEXTO = [
+    ['Personal', /nomina|seguridad social|tgss|seguros sociales|mutua/],
+    ['Impuestos', /aeat|hacienda|agencia tributaria|impuesto|\biva\b|irpf|\bibi\b/],
+    ['Local', /alquiler|arrendamiento|comunidad/],
+    ['Suministros', /iberdrola|endesa|naturgy|electric|\bagua|\bgas\b|telefon|movistar|orange|vodafone|euskaltel|internet/],
+    ['Seguros', /seguro|mapfre|\baxa\b|allianz/],
+    ['Bancos', /comision|intereses|mantenimiento cuenta/],
+    ['Vehículo', /repsol|cepsa|gasolin|peaje|autopista|parking|aparcamiento/],
+    ['Oficina', /microsoft|google|adobe|amazon|papeleria|software/],
+    ['Servicios', /asesor|gestoria|abogad|consultor|limpieza/]
+  ];
+  const mediana = l => { const o = l.slice().sort((a, b) => a - b), n = o.length >> 1; return o.length % 2 ? o[n] : (o[n - 1] + o[n]) / 2; };
+  const soloGenericas = t => !t.split(' ').some(p => p && !GENERICAS.has(p));
+  /** Texto por el que se agrupa: el del movimiento; si solo dice «recibo», «transferencia»…, también el detalle. */
+  const patronGrupo = m => { const t = patron({ texto: m.texto }); return soloGenericas(t) ? patron(m) : t; };
+  const nombreBonito = m => {
+    const base = soloGenericas(patron({ texto: m.texto })) ? m.texto + ' ' + (m.detalle || '') : m.texto;
+    const t = base.split(/\s+/).filter(p => !/\d/.test(p)).join(' ').slice(0, 40).trim().toLowerCase();
+    return t ? t[0].toUpperCase() + t.slice(1) : 'Sin nombre';
+  };
+
+  /** Ids de los movimientos que son dinero que pasa de una cuenta propia a otra (no son gasto ni ingreso). */
+  function entreCuentas(movs) {
+    const usados = new Set();
+    movs.filter(m => m.importe < 0).forEach(a => {
+      const b = movs.find(x => !usados.has(x.id) && x.cuentaId !== a.cuentaId && x.importe > 0 && igual(x.importe, a.importe) && dias(x.fecha, a.fecha) <= 3);
+      if (b) { usados.add(a.id); usados.add(b.id); }
+    });
+    return usados;
+  }
+
+  /**
+   * Propone gastos e ingresos para los movimientos sin asignar que no encajan con nada de lo que ya hay.
+   * Devuelve { grupos: [{ tipo, cuentaId, patron, nombre, partida, frecuencia, importe, dia, mes, recurrente, movs }], traspasos }.
+   * No cambia nada.
+   */
+  function proponerConceptos(catalogo, anio) {
+    const conocidos = proponerTodos(catalogo, anio);
+    const libres = (anio.movimientosBanco || []).filter(m => !m.asignado && !conocidos[m.id]);
+    const internos = entreCuentas(libres);
+    const grupos = new Map();
+    libres.filter(m => !internos.has(m.id) && m.importe).forEach(m => {
+      const tipo = m.importe < 0 ? 'concepto' : 'ingreso';
+      const clave = [tipo, m.cuentaId, patronGrupo(m)].join('|');
+      if (!grupos.has(clave)) grupos.set(clave, { tipo, cuentaId: m.cuentaId, patron: patronGrupo(m), movs: [] });
+      grupos.get(clave).movs.push(m);
+    });
+    const lista = [...grupos.values()].map(g => {
+      const porMes = {};
+      g.movs.forEach(m => { porMes[mesDe(m.fecha)] = r2((porMes[mesDe(m.fecha)] || 0) + Math.abs(m.importe)); });
+      const recurrente = Object.keys(porMes).length >= 2;
+      const ultimo = g.movs[g.movs.length - 1];
+      const texto = sinAcentos(ultimo.texto + ' ' + (ultimo.detalle || '')).toLowerCase();
+      const regla = PARTIDAS_POR_TEXTO.find(([p, re]) => catalogo.partidas.includes(p) && re.test(texto));
+      return Object.assign(g, {
+        nombre: nombreBonito(ultimo),
+        partida: regla ? regla[0] : (catalogo.partidas.includes('Extras') ? 'Extras' : catalogo.partidas[0]),
+        // Visto en dos meses o más: mensual. Una sola vez no se sabe cada cuánto es: se propone anual y sin marcar.
+        frecuencia: recurrente ? 'M' : 'A',
+        importe: r2(mediana(Object.values(porMes))),
+        dia: Math.round(mediana(g.movs.map(m => Number(m.fecha.slice(8, 10))))),
+        mes: mesDe(ultimo.fecha),
+        recurrente
+      });
+    });
+    lista.sort((a, b) => (b.recurrente - a.recurrente) || a.tipo.localeCompare(b.tipo) || b.importe - a.importe);
+    return { grupos: lista, traspasos: internos.size / 2 };
+  }
+
+  /**
+   * Crea los gastos e ingresos elegidos (grupos de proponerConceptos, ya revisados), les asigna sus movimientos
+   * y guarda una regla para que los próximos extractos se reconozcan solos.
+   */
+  function crearPropuestos(catalogo, anio, elegidos) {
+    elegidos.forEach((g, k) => {
+      const id = (g.tipo === 'concepto' ? 'c' : 'i') + Date.now().toString(36) + k.toString(36) + Math.random().toString(36).slice(2, 5);
+      if (g.tipo === 'concepto') {
+        anio.conceptos.push({ id, nombre: g.nombre, partida: g.partida, cuentaId: g.cuentaId, frecuencia: g.frecuencia, importe: g.importe,
+          mesPago: g.mes, dia: g.dia, modoPago: 'Recibo', pendiente: false, notas: '' });
+      } else {
+        anio.ingresos.push({ id, nombre: g.nombre, cuentaId: g.cuentaId, importe: g.importe,
+          meses: g.recurrente ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [g.mes] });
+      }
+      g.movs.forEach(m => asignar(anio, m.id, { tipo: g.tipo, id }));
+      if (g.patron) {
+        const r = guardarRegla(catalogo, g.movs[0], { tipo: g.tipo, id }, false);
+        r.id += k.toString(36);
+        r.patron = g.patron;
+      }
+    });
+  }
+
+  global.Banco = { proponerConceptos, crearPropuestos, leer, importar, proponer, proponerTodos, aportes, asignar, desasignar, crearExtra, crearTraspaso, guardarRegla, reglaPara, patron, previstosSinMovimiento, destinoValido };
 })(typeof window !== 'undefined' ? window : globalThis);

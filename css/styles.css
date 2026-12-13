@@ -232,6 +232,9 @@ label.en-linea select { padding: 5px 8px; border: 1px solid #cbd5e1; border-radi
 /* Pestaña Banco */
 .movs { display: flex; flex-direction: column; gap: 8px; }
 .mov { border: 1px solid var(--borde, #e2e8f0); border-radius: 8px; padding: 8px 10px; background: #fff; }
+.mov-acciones input[data-p="nombre"] { flex: 1 1 180px; min-width: 0; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; }
+.mov-acciones input[data-p="importe"] { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; text-align: right; }
+.mov-acciones select[data-p] { max-width: 100%; }
 .mov-cab { display: flex; gap: 12px; align-items: baseline; font-size: .85rem; color: #475569; }
 .mov-cab .num { margin-left: auto; font-weight: 600; color: #0f172a; font-size: 1rem; }
 .mov-cab .num.positivo { color: #047857; }
