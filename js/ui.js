@@ -300,6 +300,7 @@
     const enBlanco = `<h3>Empezar en blanco</h3>
       <p class="ayuda">Crea un presupuesto sin gastos ni ingresos, con una cuenta y las partidas habituales. Después, en Ajustes, pon el nombre y el saldo de tus cuentas.</p>
       <div class="fila-botones"><label class="en-linea">Año <select id="odAnio">${[actual, actual + 1].map(a => `<option ${a === porDefecto ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+        <label class="en-linea">Empieza en <select id="odMes">${MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>
         <button type="button" class="btn" data-od="blanco">Empezar en blanco</button></div>`;
     pantalla(`<h2>${conDatos ? `A la carpeta «${esc(OneDrive.carpeta.nombre)}» le faltan datos` : `La carpeta «${esc(OneDrive.carpeta.nombre)}» está vacía`}</h2>
       ${conDatos ? '<p>Tiene parte de los archivos de un presupuesto, pero no todos. Recupéralos (hay copias en la subcarpeta «copias») o elige otra carpeta.</p>' : enBlanco}
@@ -321,7 +322,7 @@
     if (!anio) return;
     // Otra persona puede haberlo creado mientras esta pantalla estaba abierta.
     if (await carpetaConDatos()) return cargarDatos();
-    const nuevo = Calc.presupuestoEnBlanco(anio);
+    const nuevo = Calc.presupuestoEnBlanco(anio, Number(($('#odMes') || {}).value) || 1);
     estado('Creando el presupuesto en OneDrive…');
     await OneDrive.escribir('catalogo.json', nuevo.catalogo);
     await OneDrive.escribir(`anio-${anio}.json`, nuevo.anio);
@@ -400,6 +401,7 @@
   }
 
   async function abrirAnio(a) {
+    nuevos = null;
     S.anio = S.real = await Storage.leerAnio(a);
     normalizarAnio(S.anio);
     mesDia = null;
@@ -1228,6 +1230,55 @@
   // ---------- Pestaña Banco (importar extractos) ----------
   let archivoBanco = null; // { nombre, formato, movimientos } leído y aún sin importar
   let propuestas = {};
+  let nuevos = null; // gastos e ingresos propuestos a partir de los movimientos, pendientes de revisar: { anio, grupos, traspasos }
+
+  /** Lista para revisar los gastos e ingresos propuestos antes de crearlos. */
+  function htmlPropuestos() {
+    const filas = nuevos.grupos.map((g, k) => `<div class="mov" data-propuesto="${k}">
+      <div class="mov-cab"><label class="en-linea"><input type="checkbox" data-p="crear" ${g.recurrente ? 'checked' : ''}> <b>${g.tipo === 'concepto' ? 'Gasto' : 'Ingreso'}</b></label>
+        <span><span class="punto" style="background:${colorCuenta(g.cuentaId)}"></span>${esc(nombreCuenta(g.cuentaId))}</span><span class="num">${g.movs.length} mov. · ${g.movs.map(m => fmtFecha(m.fecha).slice(0, 5)).slice(-4).join(', ')}</span></div>
+      <div class="mov-texto">${esc(textoMov(g.movs[g.movs.length - 1]))}</div>
+      <div class="mov-acciones">
+        <input data-p="nombre" value="${esc(g.nombre)}" aria-label="Nombre">
+        ${g.tipo === 'concepto' ? `<select data-p="partida" aria-label="Partida">${optPartidas(g.partida)}</select>
+        <select data-p="frecuencia" aria-label="Frecuencia">${opciones(['M', 'T', 'C', 'S', 'A', 'V'].map(f => [f, FRECUENCIAS[f].nombre]), g.frecuencia)}</select>` : ''}
+        <label class="en-linea">Importe <input data-p="importe" inputmode="decimal" size="9" value="${fmt(g.importe)}"></label>
+      </div></div>`).join('');
+    const t = nuevos.traspasos;
+    return `<div class="panel"><h2>Gastos e ingresos propuestos <span class="cuantos">${nuevos.grupos.length}</span></h2>
+      <p class="ayuda">Revisa el nombre, la partida y cada cuánto se paga. Vienen marcados los que aparecen en dos meses o más; los demás, márcalos si se repiten (por ejemplo, un seguro anual). Los que dejes sin marcar siguen en «Por revisar».${t ? ` Hay ${t} traspaso${t > 1 ? 's' : ''} entre tus cuentas, que no se propone${t > 1 ? 'n' : ''}: apúntalo${t > 1 ? 's' : ''} desde «Por revisar».` : ''}</p>
+      <div class="movs">${filas}</div>
+      <div class="fila-botones" style="margin-top:10px"><button type="button" class="btn" data-crear-propuestos>Crear los marcados</button><button type="button" class="btn sec" data-cancelar-propuestos>Cancelar</button></div></div>`;
+  }
+
+  function proponerNuevos() {
+    const r = Banco.proponerConceptos(S.catalogo, S.anio);
+    if (!r.grupos.length) { alert('No hay nada nuevo que proponer: los movimientos sin asignar encajan con lo que ya tienes o son traspasos entre tus cuentas.'); return; }
+    nuevos = Object.assign({ anio: S.anio.anio }, r);
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function crearNuevos() {
+    const elegidos = [];
+    for (const el of document.querySelectorAll('[data-propuesto]')) {
+      const v = c => el.querySelector(`[data-p="${c}"]`);
+      if (!v('crear').checked) continue;
+      const g = Object.assign({}, nuevos.grupos[Number(el.dataset.propuesto)]);
+      g.nombre = v('nombre').value.trim();
+      if (!g.nombre) { alert('Hay un gasto o ingreso marcado sin nombre.'); return; }
+      const importe = parseNum(v('importe').value);
+      if (importe === null || Number.isNaN(importe) || importe < 0) { alert(`Revisa el importe de «${g.nombre}».`); return; }
+      g.importe = importe;
+      if (g.tipo === 'concepto') { g.partida = v('partida').value; g.frecuencia = v('frecuencia').value; }
+      elegidos.push(g);
+    }
+    if (!elegidos.length) { alert('Marca al menos uno.'); return; }
+    Banco.crearPropuestos(S.catalogo, S.anio, elegidos);
+    nuevos = null;
+    guardar();
+    mensaje(`Creados: ${elegidos.length}`);
+  }
 
   const textoMov = m => m.texto + (m.detalle && m.detalle !== m.texto ? ' · ' + m.detalle : '');
   /** Nombre legible de un destino { tipo, id }. */
@@ -1273,13 +1324,13 @@
     const cuentaDe = cu => `<span class="punto" style="background:${colorCuenta(cu)}"></span>${esc(nombreCuenta(cu))}`;
 
     // Importar
-    let imp = `<div class="fila-botones"><label class="btn">Elegir extracto (.xls o .csv)<input type="file" accept=".xls,.csv,.txt" data-banco-archivo hidden></label></div>`;
+    let imp = `<div class="fila-botones"><label class="btn">Elegir extracto (.xls, Q43 o .csv)<input type="file" accept=".xls,.csv,.txt,.q43,.n43,.c43,.aeb,.43" data-banco-archivo hidden></label></div>`;
     if (archivoBanco) {
       const ms = archivoBanco.movimientos;
       const fechas = ms.map(m => m.fecha).sort();
       const guardada = (S.catalogo.formatosBanco || {})[archivoBanco.formato.firma];
       const porDefecto = guardada || (archivoBanco.formato.tarjeta ? (S.catalogo.cuentas.find(Calc.esTarjeta) || {}).id : '') || '';
-      imp = `<p><b>${esc(archivoBanco.nombre)}</b>: ${ms.length} movimientos${ms.length ? ` del ${fmtFecha(fechas[0])} al ${fmtFecha(fechas[fechas.length - 1])}` : ''}.</p>
+      imp = `<p><b>${esc(archivoBanco.nombre)}</b> · ${esc(archivoBanco.formato.nombre)}: ${ms.length} movimientos${ms.length ? ` del ${fmtFecha(fechas[0])} al ${fmtFecha(fechas[fechas.length - 1])}` : ''}.</p>
         <div class="fila-botones"><label class="en-linea">¿De qué cuenta es? <select data-banco-cuenta>${opciones([['', '— Elegir —']].concat(S.catalogo.cuentas.map(c => [c.id, c.nombre])), porDefecto)}</select></label>
         <button type="button" class="btn" data-banco-importar>Importar</button><button type="button" class="btn sec" data-banco-cancelar>Cancelar</button></div>`;
     }
@@ -1310,8 +1361,10 @@
       reglas.map(r => `<tr><td>«${esc(r.patron)}»</td><td class="ocultar-movil">${r.cuentaId ? esc(nombreCuenta(r.cuentaId)) : 'Cualquiera'}</td><td class="num">${r.importe === null || r.importe === undefined ? 'Cualquiera' : fmt(r.importe)}</td><td>${esc(nombreDestino(r.destino))}</td><td><button type="button" class="btn sec" data-borrar-regla="${r.id}">Borrar</button></td></tr>`).join('')}</tbody></table>` : '<p class="ayuda">Marca «Recordar» al aceptar un movimiento y la próxima vez se propondrá solo.</p>';
 
     return `<div class="panel"><h2>Importar extracto</h2>
-        <p class="ayuda">Descarga los movimientos desde la banca online (Caixa y su tarjeta en .xls, Laboral en .csv) y elígelos aquí. El archivo se lee en este dispositivo; solo se guardan los movimientos de ${S.anio.anio}. Si importas dos veces el mismo periodo, no se repiten.</p>${imp}</div>
+        <p class="ayuda">Descarga los movimientos desde la banca online (CaixaBank y su tarjeta en .xls; Caja Laboral en Norma 43, «Q43», o en .csv) y elígelos aquí. El archivo se lee en este dispositivo; solo se guardan los movimientos de ${S.anio.anio}. Si importas dos veces el mismo periodo, no se repiten.</p>${imp}</div>
+      ${nuevos && nuevos.anio === S.anio.anio ? htmlPropuestos() : ''}
       <div class="panel"><h2>Por revisar <span class="cuantos">${pend.length}</span></h2>
+        ${pend.length && !nuevos ? '<div class="fila-botones" style="margin-bottom:10px"><button type="button" class="btn sec" data-proponer>Proponer conceptos a partir de estos movimientos</button></div>' : ''}
         <p class="ayuda">Elige a qué corresponde cada movimiento: el gasto queda <b>pagado</b> con lo que dice el banco, en la cuenta y la fecha reales. Las propuestas salen de tus reglas o de coincidir importe y fecha con lo previsto.</p>${revisar}</div>
       <div class="panel"><h2>Previstos que aún no han aparecido <span class="cuantos">${faltan.length}</span></h2>
         <p class="ayuda">Pagos previstos sin marcar como pagados, con fecha hasta el último movimiento importado de su cuenta.</p>${tablaFaltan}</div>
@@ -2106,6 +2159,9 @@
       if ((el = q('[data-quitar-modo]'))) { S.catalogo.modosPago.splice(Number(el.dataset.quitarModo), 1); return guardar(); }
       if (q('[data-crear-anio]')) return crearAnio();
       if (q('[data-banco-importar]')) return importarBanco();
+      if (q('[data-proponer]')) return proponerNuevos();
+      if (q('[data-crear-propuestos]')) return crearNuevos();
+      if (q('[data-cancelar-propuestos]')) { nuevos = null; return render(); }
       if (q('[data-banco-cancelar]')) { archivoBanco = null; return render(); }
       if ((el = q('[data-aceptar-mov]'))) return aceptarMov(el.dataset.aceptarMov);
       if (q('[data-aceptar-todas]')) return aceptarTodas();

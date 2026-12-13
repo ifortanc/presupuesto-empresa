@@ -684,7 +684,7 @@
   }
 
   /** Presupuesto recién estrenado: un año sin gastos ni ingresos, una cuenta y las partidas habituales. */
-  function presupuestoEnBlanco(anio) {
+  function presupuestoEnBlanco(anio, inicio = 1) {
     const catalogo = {
       version: 1,
       cuentas: [{ id: 'principal', nombre: 'Cuenta principal', color: '#2563eb' }],
@@ -692,7 +692,10 @@
       partidas: ['Local', 'Suministros', 'Personal', 'Servicios', 'Seguros', 'Vehículo', 'Impuestos', 'Marketing', 'Oficina', 'Bancos', 'Extras'],
       modosPago: ['Recibo', 'Tarjeta', 'Transferencia', 'Bizum', 'Cajero', 'Efectivo']
     };
-    return { catalogo, anio: { anio, saldosIniciales: {}, huchasIniciales: {}, conceptos: [], valores: {}, ingresos: [], ingresosValores: {}, extras: [] } };
+    const nuevo = { anio, saldosIniciales: {}, huchasIniciales: {}, conceptos: [], valores: {}, ingresos: [], ingresosValores: {}, extras: [] };
+    // Un año que empieza a mitad no aparta dinero en huchas, igual que el que se crea desde Ajustes.
+    if (inicio > 1) Object.assign(nuevo, { mesInicio: inicio, sinHuchas: true });
+    return { catalogo, anio: nuevo };
   }
 
   global.Calc = {

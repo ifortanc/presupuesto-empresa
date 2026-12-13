@@ -7,6 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ficheroQ43, MOVS } from './q43-inventado.mjs';
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = 8098, CDP = 9352;
@@ -195,6 +196,37 @@ await paso('Carpeta vacía: «Empezar en blanco» crea el presupuesto y todas la
   await ir('?vista=tesoreria', 900); await foto('blanco-movil.png');
   await movil(false); await ir('?vista=presupuesto', 900); await foto('blanco-ordenador.png');
   return r.archivos.join(' · '); });
+
+await paso('Extracto Q43: desde octubre, proponer conceptos y crearlos (ordenador y móvil)', async () => {
+  await conCarpeta({});
+  await ir('', 1800);
+  await ev(`document.querySelector('#odAnio').value = document.querySelector('#odAnio').options[0].value; document.querySelector('#odMes').value = '10'; document.querySelector('[data-od="blanco"]').click();`);
+  await sleep(1500);
+  // El año ofrecido depende del día en que se ejecuta: las fechas inventadas se ajustan a él.
+  const anio = await ev(`return Number(document.querySelector('#selAnio').value)`);
+  const texto = ficheroQ43(MOVS.map(([f, i, t]) => [anio + f.slice(4), i, t]));
+  await ir('?tab=banco', 1200);
+  await ev(`const i = document.querySelector('[data-banco-archivo]'), dt = new DataTransfer();
+    dt.items.add(new File([${JSON.stringify(texto)}], 'inventado.q43')); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));`);
+  await sleep(600);
+  comprobar(await ev(`return document.querySelector('#main').textContent.includes('Norma 43 (Q43)')`), 'no reconoce el Q43');
+  await ev(`document.querySelector('[data-banco-cuenta]').value = 'principal'; document.querySelector('[data-banco-importar]').click();`);
+  await sleep(800);
+  await ev(`document.querySelector('[data-proponer]').click();`);
+  await sleep(500);
+  await foto('proponer-ordenador.png');
+  await movil(true); await sleep(500); await foto('proponer-movil.png');
+  const ancho = await ev(`return document.documentElement.scrollWidth`);
+  await movil(false);
+  comprobar(ancho <= 390, 'en el móvil la página se sale de ancho: ' + ancho);
+  const n = await ev(`return document.querySelectorAll('[data-propuesto]').length`);
+  await ev(`document.querySelector('[data-crear-propuestos]').click();`);
+  await sleep(1200);
+  const r = await ev(`const fs = JSON.parse(localStorage.getItem('empresa:prueba:onedrive'));
+    const a = JSON.parse(fs[Object.keys(fs).find(k => k.startsWith('anio-'))]);
+    return { inicio: a.mesInicio, conceptos: a.conceptos.length, ingresos: a.ingresos.length, sueltos: a.movimientosBanco.filter(m => !m.asignado).length }`);
+  comprobar(n === 4 && r.inicio === 10 && r.conceptos === 2 && r.ingresos === 1 && r.sueltos === 1, JSON.stringify({ n, ...r }));
+  return `${n} propuestas · ${r.conceptos} gastos y ${r.ingresos} ingreso creados`; });
 
 await paso('Carpeta con datos a medias: no ofrece empezar en blanco ni toca nada', async () => {
   const previo = { 'anio-2027.json': '{"anio":2027,"de":"antes"}' };
