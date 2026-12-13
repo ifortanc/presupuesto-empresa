@@ -286,18 +286,47 @@
       </div>`);
   }
 
+  /** ¿Hay ya algún archivo de datos en la carpeta de OneDrive? */
+  const carpetaConDatos = async () => (await OneDrive.listar()).some(f => f === 'catalogo.json' || /^anio-\d{4}\.json$/.test(f));
+
   async function pantallaCarpetaVacia() {
     const locales = (await Storage.Local.listar()).filter(f => /^anio-\d{4}\.json$/.test(f)).map(f => f.slice(5, 9));
-    const hayCatalogo = !!(await Storage.Local.leer('catalogo.json'));
-    pantalla(`<h2>La carpeta «${esc(OneDrive.carpeta.nombre)}» está vacía</h2>
-      ${hayCatalogo && locales.length
-        ? `<p>En este navegador hay datos de <b>${locales.join(', ')}</b>. ¿Quieres subirlos a OneDrive? A partir de ahora se trabajará siempre con los de OneDrive.</p>
-           <p class="ayuda">Comprueba antes que son tus datos de verdad y no los de prueba.</p>
-           <div class="fila-botones"><button type="button" class="btn" data-od="subir">Subir los datos de este navegador</button>`
-        : `<p>En este navegador no hay datos que subir. Abre la aplicación en el ordenador donde tienes tus datos y súbelos desde allí, o elige otra carpeta.</p><div class="fila-botones">`}
+    const haySubida = !!(await Storage.Local.leer('catalogo.json')) && locales.length > 0;
+    const conDatos = await carpetaConDatos();
+    const hoy = new Date(), actual = hoy.getFullYear();
+    estado('');
+    // En diciembre lo normal es estrenar el presupuesto del año que viene.
+    const porDefecto = hoy.getMonth() === 11 ? actual + 1 : actual;
+    const enBlanco = `<h3>Empezar en blanco</h3>
+      <p class="ayuda">Crea un presupuesto sin gastos ni ingresos, con una cuenta y las partidas habituales. Después, en Ajustes, pon el nombre y el saldo de tus cuentas.</p>
+      <div class="fila-botones"><label class="en-linea">Año <select id="odAnio">${[actual, actual + 1].map(a => `<option ${a === porDefecto ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+        <button type="button" class="btn" data-od="blanco">Empezar en blanco</button></div>`;
+    pantalla(`<h2>${conDatos ? `A la carpeta «${esc(OneDrive.carpeta.nombre)}» le faltan datos` : `La carpeta «${esc(OneDrive.carpeta.nombre)}» está vacía`}</h2>
+      ${conDatos ? '<p>Tiene parte de los archivos de un presupuesto, pero no todos. Recupéralos (hay copias en la subcarpeta «copias») o elige otra carpeta.</p>' : enBlanco}
+      ${haySubida
+        ? `<h3>Subir los datos de este navegador</h3>
+           <p class="ayuda">En este navegador hay datos de <b>${locales.join(', ')}</b>. Comprueba antes que son los de verdad y no los de prueba.</p>
+           <div class="fila-botones"><button type="button" class="btn sec" data-od="subir">Subir los datos de este navegador</button></div>`
+        : ''}
+      <hr>
+      <div class="fila-botones">
         <button type="button" class="btn sec" data-od="carpeta">Elegir otra carpeta</button>
         <button type="button" class="btn sec" data-od="local">Cancelar y usar los datos de este navegador</button>
       </div>`);
+  }
+
+  /** Crea un presupuesto vacío en la carpeta de OneDrive, sin pisar nunca uno que ya exista. */
+  async function empezarEnBlanco() {
+    const anio = Number(($('#odAnio') || {}).value);
+    if (!anio) return;
+    // Otra persona puede haberlo creado mientras esta pantalla estaba abierta.
+    if (await carpetaConDatos()) return cargarDatos();
+    const nuevo = Calc.presupuestoEnBlanco(anio);
+    estado('Creando el presupuesto en OneDrive…');
+    await OneDrive.escribir('catalogo.json', nuevo.catalogo);
+    await OneDrive.escribir(`anio-${anio}.json`, nuevo.anio);
+    S.tab = 'ajustes';
+    await cargarDatos();
   }
 
   /** Acciones de los botones de OneDrive (data-od). */
@@ -330,6 +359,7 @@
         estado('Cargando de OneDrive…');
         return cargarDatos();
       }
+      if (acc === 'blanco') return await empezarEnBlanco();
       if (acc === 'subir') {
         const archivos = await Storage.Local.listar();
         estado('Subiendo a OneDrive…');
@@ -1091,7 +1121,7 @@
     return `<div class="escritorio">
       <div class="panel-sup"><table class="anual">${COLS}${htmlResumenBancos()}</table></div>
       ${htmlFiltros()}
-      <div class="panel-inf ${conceptosPlegados ? 'plegado' : ''}"><table class="anual">${COLS}<thead>${cab}</thead><tbody>${conceptosPlegados ? '' : (filas.join('') || '<tr><td class="col-concepto vacio">Ningún gasto cumple los filtros.</td></tr>')}</tbody></table></div>
+      <div class="panel-inf ${conceptosPlegados ? 'plegado' : ''}"><table class="anual">${COLS}<thead>${cab}</thead><tbody>${conceptosPlegados ? '' : (filas.join('') || `<tr><td class="col-concepto vacio">${S.anio.conceptos.length ? 'Ningún gasto cumple los filtros.' : 'Todavía no hay gastos: añádelos en Conceptos.'}</td></tr>`)}</tbody></table></div>
       <div class="leyenda"><span class="l-pago">Mes de pago</span><span class="l-manual">Conocido (aún sin pagar)</span><span class="l-pagado">Pagado</span><span class="l-pausa">En pausa</span><span class="l-rojo">Aviso: ${pres ? 'gasto mayor que ingreso' : 'saldo negativo'}</span>
       <span>${pres ? 'Presupuesto: el total de cada mes es la suma de lo que se ve en las celdas (en los meses de pago, el pago completo). Pasa el ratón por una celda para ver la hucha.' : sim ? 'Simulación: todos los pagos que tocan cada mes (los mensuales, los no mensuales en su mes de pago y los extras en su fecha), estén pagados o no. Saldo previsto = saldo a ' + nombreInicio() + ' + ingresos − pagos previstos. Lo que cambies aquí queda solo en la simulación (marcado en morado).' : 'Tesorería: solo lo que ya ha ocurrido: gastos pagados, ingresos cobrados, traspasos hechos y cargos de tarjeta que ya ha hecho el banco. Saldo libre = saldo a ' + nombreInicio() + ' + lo cobrado − lo pagado ± lo traspasado. Solo de consulta: los cambios se hacen en Presupuesto.'}</span></div>
     </div>`;

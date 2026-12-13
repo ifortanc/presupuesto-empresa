@@ -683,10 +683,22 @@
     return n;
   }
 
+  /** Presupuesto recién estrenado: un año sin gastos ni ingresos, una cuenta y las partidas habituales. */
+  function presupuestoEnBlanco(anio) {
+    const catalogo = {
+      version: 1,
+      cuentas: [{ id: 'principal', nombre: 'Cuenta principal', color: '#2563eb' }],
+      // «Extras» es necesaria: es la partida por defecto de los gastos puntuales.
+      partidas: ['Local', 'Suministros', 'Personal', 'Servicios', 'Seguros', 'Vehículo', 'Impuestos', 'Marketing', 'Oficina', 'Bancos', 'Extras'],
+      modosPago: ['Recibo', 'Tarjeta', 'Transferencia', 'Bizum', 'Cajero', 'Efectivo']
+    };
+    return { catalogo, anio: { anio, saldosIniciales: {}, huchasIniciales: {}, conceptos: [], valores: {}, ingresos: [], ingresosValores: {}, extras: [] } };
+  }
+
   global.Calc = {
     MESES, MESES_CORTOS, FRECUENCIAS, r2, usaHucha, importeMensual, esMesPago, mesesHastaPago,
     calcularConcepto, calcularIngreso, calcularAnio, crearAnioSiguiente, fechaExtra, mesExtra, extrasDelAnio,
-    traspasosDelAnio, movimientosCuenta, diario, movimientosHucha, fechaDia, fechaMes, saldoEnFecha, mesInicio, crearAnioAnterior,
+    presupuestoEnBlanco, traspasosDelAnio, movimientosCuenta, diario, movimientosHucha, fechaDia, fechaMes, saldoEnFecha, mesInicio, crearAnioAnterior,
     finDeMes, traspasoHecho, esTarjeta, cuentaPresupuesto, cargosTarjeta, deudaTarjetaFinAnio, arrastre, diferenciasArrastre,
     aplicarSimulacion, diferenciasSimulacion, CAMPOS_SIM: SIM_CELDAS.concat(SIM_LISTAS, SIM_MAPAS, ["simulacion"]), simulado, quitarSimulacion, cambiosSimulacion
   };
