@@ -1,24 +1,32 @@
-# Presupuesto casa: guía para trabajar en el proyecto
+# Presupuesto empresa: guía para trabajar en el proyecto
 
-Aplicación web para el presupuesto de una casa: presupuesto mensual por banco, huchas para los pagos que no son mensuales, tesorería, simulación, extras, traspasos, tarjetas de crédito e importación de extractos del banco. Se publica en GitHub Pages: https://ifortanc.github.io/presupuesto-casa/
+Aplicación web para las cuentas de una empresa: presupuesto mensual por banco, huchas para los pagos que no son mensuales, tesorería, simulación, extras, traspasos, tarjetas de crédito e importación de extractos del banco. Se publicará en GitHub Pages: https://ifortanc.github.io/presupuesto-empresa/ (todavía no está activado).
+
+Es una copia separada de [presupuesto-casa](https://github.com/ifortanc/presupuesto-casa). Aquí no se hace push ni se abren *pull requests* allí.
 
 Responde y escribe siempre en **castellano**: textos de la app, comentarios del código, mensajes de commit y explicaciones.
 
 ## Reglas que no se rompen
 
 1. **Sin IA al usarla.** La app funciona sola en el navegador, con JavaScript determinista. Ninguna función puede llamar a un modelo de IA ni a un servicio externo mientras se usa. La IA (Claude Code) solo sirve para desarrollarla. Por ejemplo, la importación de extractos usa columnas fijas por banco, coincidencia de importe, fecha y texto, y reglas que guarda el usuario.
-2. **Ningún dato personal en el repositorio.** El repositorio es público. No subas importes reales, nombres de personas, extractos, Excels, JSON con datos ni correos. Los datos de cada casa viven en su navegador o en su OneDrive. Para probar, usa `js/demo.js` (datos inventados).
+2. **Ningún dato personal en el repositorio.** El repositorio es público. No subas importes reales, nombres de personas, clientes o proveedores, extractos, Excels, JSON con datos ni correos. Los datos de la empresa viven en su navegador o en su OneDrive. Para probar, usa `js/demo.js` (datos inventados).
 3. **`main` es producción.** Lo que entra en `main` se publica al momento en la web y en la app instalada de quienes la usan, y esa web abre sus datos de OneDrive. Trabaja siempre en una rama y abre una *pull request*. No hagas push a `main`.
 4. **Cambia la versión al publicar.** En `index.html`, sustituye el `?v=AAAAMMDDx` de todos los `<script>` y del `<link>` de estilos por uno nuevo (fecha + letra). Si no, el navegador sigue usando la copia vieja.
 5. **Igual de cuidado en el ordenador y en el móvil.** Todo cambio de una vista se hace en las dos: tabla de 12 meses en el ordenador y vista de un mes en el móvil.
 6. **Commits sin correo del trabajo.** Usa el correo *noreply* de tu cuenta de GitHub (`usuario@users.noreply.github.com`).
+7. **Separada de la de casa.** Las dos se publican en `ifortanc.github.io` y comparten el almacenamiento del navegador:
+   - Todo lo que se guarde en `localStorage` o `sessionStorage` empieza por `empresa:` (los datos, por `empresa:datos:`). La caché de `sw.js` es `presupuesto-empresa`.
+   - Las copias de seguridad llevan `formato: 'presupuesto-empresa'`; las de casa no se pueden importar, ni al revés.
+   - El `id` del manifiesto es `/presupuesto-empresa/`. Un `id` relativo como `./` se resuelve contra el origen y las dos serían la misma app instalada.
+   - Si traes cambios de casa, revisa estas cuatro cosas; las pruebas fallan si se cuela una clave de casa.
+   - Esto evita que se pisen por accidente, pero **no es una barrera de seguridad**: el código publicado en una puede leer lo que guarda la otra.
 
 ## Cómo probar
 
 ```
 node --test pruebas/motor.test.mjs   # motor de cálculo con los datos de demostración (sin navegador)
 node pruebas/navegador.mjs           # la app en Edge o Chrome sin ventana, con los datos de demostración
-node servidor.mjs                    # la app en http://localhost:8080/ para verla a mano
+node servidor.mjs                    # la app en http://localhost:8081/ para verla a mano
 ```
 
 Pasa las dos pruebas antes de abrir una *pull request*. Si cambias un cálculo o una vista, añade o ajusta la prueba correspondiente.
@@ -37,7 +45,7 @@ Pasa las dos pruebas antes de abrir una *pull request*. Si cambias un cálculo o
 | `js/onedrive.js`, `js/auth.js`, `js/config.js` | Inicio de sesión Microsoft (PKCE) y lectura y escritura en OneDrive por Microsoft Graph. Los conflictos se controlan con eTag: se avisa y se recarga, nunca se pisa. |
 | `js/banco.js`, `js/xls.js` | Lectura de extractos (.xls y .csv) y emparejamiento con gastos, ingresos, traspasos y cargos de tarjeta. |
 | `js/bloqueo.js` | PIN por dispositivo. |
-| `js/demo.js` | Datos de demostración inventados. |
+| `js/demo.js` | Datos de demostración de una empresa inventada. |
 | `manifest.webmanifest`, `sw.js`, `iconos/` | App instalable (PWA). `sw.js` pide primero a internet y usa la copia guardada solo sin conexión. |
 | `pruebas/` | Pruebas automáticas. |
 

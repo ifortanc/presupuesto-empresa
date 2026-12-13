@@ -7,7 +7,7 @@
   'use strict';
 
   const GRAPH = 'https://graph.microsoft.com/v1.0';
-  const CLAVE_CARPETA = 'od:carpeta';
+  const CLAVE_CARPETA = 'empresa:od:carpeta';
 
   class Conflicto extends Error {
     constructor(nombre) { super(`"${nombre}" ha cambiado en OneDrive desde la última vez que se leyó.`); this.name = 'Conflicto'; }

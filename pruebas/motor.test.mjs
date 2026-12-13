@@ -2,6 +2,7 @@
 // No usan datos reales ni navegador. Uso: node --test pruebas/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -18,18 +19,18 @@ const nuevo = () => globalThis.Demo.demo();
 const concepto = (anio, nombre) => anio.conceptos.find(c => c.nombre === nombre);
 const cerca = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.005, `${msg}: ${a} ≠ ${b}`);
 
-test('Hucha de un pago anual: reparte hasta el pago y después ahorra para el siguiente (Leña 900 € en septiembre)', () => {
+test('Hucha de un pago anual: reparte hasta el pago y después ahorra para el siguiente (Auditoría anual de 900 € en septiembre)', () => {
   const { anio } = nuevo();
-  const m = C.calcularConcepto(concepto(anio, 'Leña'), anio).meses;
+  const m = C.calcularConcepto(concepto(anio, 'Auditoría anual'), anio).meses;
   for (let i = 0; i < 8; i++) cerca(m[i].coste, 100, `aportación ${C.MESES[i]}`);
   cerca(m[8].coste, 900, 'el mes del pago cuenta el pago completo');
   cerca(m[8].hucha, 0, 'la hucha se vacía al pagar');
   for (let i = 9; i < 12; i++) cerca(m[i].coste, 75, `después del pago, 900/12 (${C.MESES[i]})`);
 });
 
-test('Pausa: un concepto en pausa no cuesta nada esos meses (Gimnasio enero–marzo)', () => {
+test('Pausa: un concepto en pausa no cuesta nada esos meses (Licencias de software, enero–marzo)', () => {
   const { anio } = nuevo();
-  const m = C.calcularConcepto(concepto(anio, 'Gimnasio'), anio).meses;
+  const m = C.calcularConcepto(concepto(anio, 'Licencias de software'), anio).meses;
   [0, 1, 2].forEach(i => assert.equal(m[i].coste, 0));
   cerca(m[3].coste, 35, 'abril');
 });
@@ -43,7 +44,7 @@ test('Importe escrito a mano sustituye a lo previsto (Luz enero 120 €)', () =>
 
 test('Pago parcial del banco: hasta fin de mes cuenta lo pagado + lo que falta; después, solo lo pagado', () => {
   const { anio } = nuevo();
-  const g = concepto(anio, 'Gasolina'); // 160 €/mes
+  const g = concepto(anio, 'Combustible'); // 160 €/mes
   anio.valores[g.id] = { 6: { real: 40, pagado: true, banco: true, pagos: [{ cuentaId: 'principal', fecha: '2027-06-03', importe: 40 }] } };
   C.hoy = '2027-06-15';
   let r = C.calcularConcepto(g, anio).meses[5];
@@ -59,7 +60,7 @@ test('Pago parcial del banco: hasta fin de mes cuenta lo pagado + lo que falta; 
 test('Tesorería: el diario acaba con el mismo saldo que el resumen por banco (real y simulación)', () => {
   const { catalogo, anio } = nuevo();
   // Marca algunos pagos como hechos para que Tesorería tenga movimientos reales.
-  anio.valores[concepto(anio, 'Hipoteca').id] = { 1: { real: 650, pagado: true }, 2: { real: 650, pagado: true } };
+  anio.valores[concepto(anio, 'Alquiler del local').id] = { 1: { real: 650, pagado: true }, 2: { real: 650, pagado: true } };
   anio.ingresosValores = { i1: { 1: { cobrado: true } } };
   for (const sim of [false, true]) {
     const res = C.calcularAnio(catalogo, anio, { simulacion: sim });
@@ -122,4 +123,38 @@ test('Tarjeta: las compras se cargan en la cuenta que la paga el día de cargo, 
   assert.equal(abril.fecha, '2027-04-01');
   assert.equal(abril.origen, 'principal');
   assert.equal(C.cuentaPresupuesto(catalogo, 'tarjeta'), 'principal', 'en el presupuesto cuenta en la cuenta que paga');
+});
+
+// ---------- Separación de la aplicación de casa (las dos comparten origen en ifortanc.github.io) ----------
+const leer = f => fs.readFileSync(path.join(raiz, f), 'utf8');
+
+/** localStorage de mentira, con lo mínimo que usa js/storage.js. */
+function almacenFalso(inicial) {
+  const m = new Map(Object.entries(inicial));
+  return { m, get length() { return m.size; }, key: i => [...m.keys()][i],
+    getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) };
+}
+
+test('Separación: ninguna clave del navegador ni el formato de copia son los de casa', () => {
+  const codigo = fs.readdirSync(path.join(raiz, 'js')).map(f => leer('js/' + f)).join('\n') + leer('index.html');
+  const sinPrefijo = codigo.match(/['"`](presupuesto:|presupuesto-casa|almacen['"`]|auth:|pin:|ui:|od:|local:elegido)[^'"`]*/g);
+  assert.equal(sinPrefijo, null, `claves o formato de casa: ${sinPrefijo}`);
+  assert.match(leer('sw.js'), /CACHE = 'presupuesto-empresa'/);
+});
+
+test('Separación: no lee ni borra los datos de casa, y las copias de casa no se pueden importar', async () => {
+  const deCasa = { 'presupuesto:catalogo.json': '{"de":"casa"}', 'presupuesto:anio-2027.json': '{"de":"casa"}', 'almacen': 'onedrive' };
+  globalThis.localStorage = almacenFalso(deCasa);
+  require(path.join(raiz, 'js/storage.js'));
+  const St = globalThis.Storage;
+  assert.equal(St.almacen, 'local', 'que casa use OneDrive no cambia nada aquí');
+  assert.deepEqual(await St.Local.listar(), []);
+  await St.guardarCatalogo({ de: 'empresa' });
+  const copia = await St.exportarTodo();
+  assert.equal(copia.formato, 'presupuesto-empresa');
+  const copiaCasa = { formato: 'presupuesto-casa', version: 1, archivos: { 'catalogo.json': { de: 'casa' } } };
+  await assert.rejects(St.importarTodo(copiaCasa), /no es una copia/);
+  assert.deepEqual(await St.leerCatalogo(), { de: 'empresa' }, 'la copia rechazada no toca nada');
+  await St.borrarTodo();
+  assert.deepEqual(Object.fromEntries(globalThis.localStorage.m), deCasa, 'los datos de casa siguen intactos');
 });

@@ -4,5 +4,5 @@
  */
 window.CONFIG = {
   clientId: '57a5c80a-8d7b-483d-a181-0e4a2a51bdde',
-  carpetaPorDefecto: 'Presupuesto casa'
+  carpetaPorDefecto: 'Presupuesto empresa'
 };
