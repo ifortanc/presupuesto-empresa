@@ -125,7 +125,7 @@ test('Tarjeta: las compras se cargan en la cuenta que la paga el día de cargo, 
   assert.equal(C.cuentaPresupuesto(catalogo, 'tarjeta'), 'principal', 'en el presupuesto cuenta en la cuenta que paga');
 });
 
-// ---------- Separación de la aplicación de casa (las dos comparten origen en ifortanc.github.io) ----------
+// ---------- Separación de la aplicación de casa (identidad y claves propias) ----------
 const leer = f => fs.readFileSync(path.join(raiz, f), 'utf8');
 
 /** localStorage de mentira, con lo mínimo que usa js/storage.js. */
@@ -165,12 +165,12 @@ test('Inicio de sesión: va al inquilino de la empresa, con su aplicación y la 
   const sesion = almacenFalso({});
   let destino = '';
   globalThis.sessionStorage = sesion;
-  globalThis.location = { protocol: 'https:', hostname: 'ifortanc.github.io', origin: 'https://ifortanc.github.io',
-    pathname: '/presupuesto-empresa/index.html', search: '', assign: u => { destino = u; } };
+  globalThis.location = { protocol: 'https:', hostname: 'presupuesto.gaiveranalytics.com', origin: 'https://presupuesto.gaiveranalytics.com',
+    pathname: '/index.html', search: '', assign: u => { destino = u; } };
   await globalThis.Auth.entrar();
   const u = new URL(destino);
   assert.equal(u.pathname, `/${globalThis.CONFIG.inquilino}/oauth2/v2.0/authorize`);
   assert.equal(u.searchParams.get('client_id'), globalThis.CONFIG.clientId);
-  assert.equal(u.searchParams.get('redirect_uri'), 'https://ifortanc.github.io/presupuesto-empresa/');
+  assert.equal(u.searchParams.get('redirect_uri'), 'https://presupuesto.gaiveranalytics.com/');
   assert.deepEqual([...sesion.m.keys()], ['empresa:auth:pkce']);
 });

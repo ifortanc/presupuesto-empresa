@@ -49,7 +49,7 @@ await send('Runtime.enable'); await send('Page.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.alert = () => {}; window.confirm = () => true;' });
 await ir();
 await ev(`localStorage.clear(); localStorage.setItem('empresa:ui:anio', '2027'); localStorage.setItem('empresa:ui:plegado', '[]');`);
-// Datos de «casa» en el mismo origen (como pasará en ifortanc.github.io): al acabar tienen que seguir igual.
+// Datos de «casa» en el mismo origen (por si alguna vez lo comparten): al acabar tienen que seguir igual.
 const CASA = { 'presupuesto:catalogo.json': '{"de":"casa"}', 'presupuesto:anio-2027.json': '{"de":"casa"}', 'almacen': 'onedrive',
   'auth:tokens': '{"refresh":"de-casa"}', 'od:carpeta': '{"nombre":"de casa"}', 'pin:hash': 'de-casa', 'ui:vista': 'simulacion', 'ui:anio': '1999' };
 await ev(`Object.entries(${JSON.stringify(CASA)}).forEach(([k, v]) => localStorage.setItem(k, v))`);

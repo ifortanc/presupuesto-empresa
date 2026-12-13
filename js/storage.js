@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  // Casa y empresa se publican en el mismo origen: todas las claves llevan «empresa:» para no tocar las de casa.
+  // Todas las claves llevan «empresa:» para no confundirse nunca con las de la app de casa.
   const PREFIJO = 'empresa:datos:';
 
   const Local = {

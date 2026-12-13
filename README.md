@@ -6,7 +6,7 @@ Los datos se cambian en Presupuesto y en Tesorería (donde también se puede pon
 
 Se puede instalar como app en el móvil o en el ordenador (manifest.webmanifest y sw.js): la app es la misma web, así que cada cambio publicado llega a las dos.
 
-Es una copia separada de presupuesto-casa: aunque las dos se publiquen en el mismo dominio, cada una guarda lo suyo en el navegador (las claves de esta empiezan por `empresa:`), sus copias de seguridad no se pueden importar en la otra, usa la carpeta de OneDrive «Presupuesto empresa» y se instala como una app distinta.
+Es una copia separada de presupuesto-casa: se publica en https://presupuesto.gaiveranalytics.com/, un dominio propio, cada una guarda lo suyo en el navegador (las claves de esta empiezan por `empresa:`), sus copias de seguridad no se pueden importar en la otra, usa la carpeta de OneDrive «Presupuesto empresa» y se instala como una app distinta.
 
 Para probarla en el ordenador: `node servidor.mjs` y abrir http://localhost:8081/.
 
