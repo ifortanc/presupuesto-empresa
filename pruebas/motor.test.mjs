@@ -158,3 +158,19 @@ test('Separación: no lee ni borra los datos de casa, y las copias de casa no se
   await St.borrarTodo();
   assert.deepEqual(Object.fromEntries(globalThis.localStorage.m), deCasa, 'los datos de casa siguen intactos');
 });
+
+test('Inicio de sesión: va al inquilino de la empresa, con su aplicación y la dirección de esta app', async () => {
+  require(path.join(raiz, 'js/config.js'));
+  require(path.join(raiz, 'js/auth.js'));
+  const sesion = almacenFalso({});
+  let destino = '';
+  globalThis.sessionStorage = sesion;
+  globalThis.location = { protocol: 'https:', hostname: 'ifortanc.github.io', origin: 'https://ifortanc.github.io',
+    pathname: '/presupuesto-empresa/index.html', search: '', assign: u => { destino = u; } };
+  await globalThis.Auth.entrar();
+  const u = new URL(destino);
+  assert.equal(u.pathname, `/${globalThis.CONFIG.inquilino}/oauth2/v2.0/authorize`);
+  assert.equal(u.searchParams.get('client_id'), globalThis.CONFIG.clientId);
+  assert.equal(u.searchParams.get('redirect_uri'), 'https://ifortanc.github.io/presupuesto-empresa/');
+  assert.deepEqual([...sesion.m.keys()], ['empresa:auth:pkce']);
+});

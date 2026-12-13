@@ -10,4 +10,6 @@ Es una copia separada de presupuesto-casa: aunque las dos se publiquen en el mis
 
 Para probarla en el ordenador: `node servidor.mjs` y abrir http://localhost:8081/.
 
+Para usar OneDrive se entra con una cuenta de Microsoft 365 de la empresa; las cuentas personales no valen.
+
 No contiene datos: los datos se guardan en el navegador o en la carpeta de OneDrive de cada usuario.
