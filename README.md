@@ -10,6 +10,8 @@ Es una copia separada de presupuesto-casa: se publica en https://presupuesto.gai
 
 Para probarla en el ordenador: `node servidor.mjs` y abrir http://localhost:8081/.
 
+La primera vez, con la carpeta de OneDrive vacía, «Empezar en blanco» crea un presupuesto sin gastos ni ingresos, listo para rellenar.
+
 Para usar OneDrive se entra con una cuenta de Microsoft 365 de la empresa; las cuentas personales no valen.
 
 No contiene datos: los datos se guardan en el navegador o en la carpeta de OneDrive de cada usuario.

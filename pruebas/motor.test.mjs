@@ -174,3 +174,13 @@ test('Inicio de sesión: va al inquilino de la empresa, con su aplicación y la 
   assert.equal(u.searchParams.get('redirect_uri'), 'https://presupuesto.gaiveranalytics.com/');
   assert.deepEqual([...sesion.m.keys()], ['empresa:auth:pkce']);
 });
+
+test('Empezar en blanco: un año sin movimientos, con una cuenta y la partida de los extras', () => {
+  const { catalogo, anio } = C.presupuestoEnBlanco(2027);
+  assert.equal(anio.anio, 2027);
+  assert.deepEqual([anio.conceptos, anio.ingresos, anio.extras], [[], [], []]);
+  assert.equal(catalogo.cuentas.length, 1);
+  assert.ok(catalogo.partidas.includes('Extras'));
+  assert.equal(C.calcularAnio(catalogo, anio, {}).total.saldoLibre[11], 0);
+  assert.deepEqual(C.diario(catalogo, anio, { simulacion: true }), []);
+});

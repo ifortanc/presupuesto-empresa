@@ -147,6 +147,64 @@ await paso('Separada de casa: no toca sus datos y todo lo propio lleva «empresa
   comprobar(r.caches.every(c => c === 'presupuesto-empresa'), 'cachés: ' + r.caches.join());
   return 'cachés: ' + r.caches.join(); });
 
+// OneDrive de mentira (en memoria del navegador) para probar la carpeta vacía sin cuenta de Microsoft.
+const GRAPH_FALSO = `(() => {
+  const real = window.fetch.bind(window), K = 'empresa:prueba:onedrive';
+  const leer = () => JSON.parse(localStorage.getItem(K) || '{}');
+  const json = (d, status = 200) => new Response(JSON.stringify(d), { status });
+  window.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://descarga.invalid/')) return new Response(leer()[u.slice(25)]);
+    if (!u.startsWith('https://graph.microsoft.com/')) return real(url, opts);
+    const fs = leer();
+    if (u.includes('/children')) return json({ value: Object.keys(fs).map(name => ({ name, file: {}, eTag: '1' })) });
+    const m = /items\\/carpeta:\\/([^:]+)(:\\/content)?$/.exec(u);
+    if (!m) return json({}, 404);
+    const nombre = decodeURIComponent(m[1]);
+    if (opts.method === 'PUT') { fs[nombre] = opts.body; localStorage.setItem(K, JSON.stringify(fs)); return json({ eTag: '1' }); }
+    return nombre in fs ? json({ eTag: '1', '@microsoft.graph.downloadUrl': 'https://descarga.invalid/' + nombre }) : json({}, 404);
+  };
+})()`;
+const foto = async n => { if (process.env.CAPTURAS) fs.writeFileSync(path.join(process.env.CAPTURAS, n), Buffer.from((await send('Page.captureScreenshot', {})).result.data, 'base64')); };
+const conCarpeta = archivos => ev(`localStorage.clear(); localStorage.setItem('empresa:almacen', 'onedrive');
+  localStorage.setItem('empresa:od:carpeta', JSON.stringify({ driveId: 'd', itemId: 'carpeta', nombre: 'Presupuesto empresa', propia: true }));
+  localStorage.setItem('empresa:auth:tokens', JSON.stringify({ access: 'falso', refresh: 'falso', expira: Date.now() + 3600000 }));
+  localStorage.setItem('empresa:prueba:onedrive', JSON.stringify(${JSON.stringify(archivos)}));`);
+
+await paso('Carpeta vacía: «Empezar en blanco» crea el presupuesto y todas las vistas funcionan (ordenador y móvil)', async () => {
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: GRAPH_FALSO });
+  await conCarpeta({});
+  await ir('', 1800);
+  await foto('vacia-ordenador.png');
+  await movil(true); await sleep(400); await foto('vacia-movil.png'); await movil(false);
+  await ev(`document.querySelector('#odAnio').value = document.querySelector('#odAnio').options[1].value; document.querySelector('[data-od="blanco"]').click();`);
+  await sleep(1500);
+  const r = await ev(`const fs = JSON.parse(localStorage.getItem('empresa:prueba:onedrive'));
+    return { archivos: Object.keys(fs).sort(), texto: document.querySelector('#main').textContent }`);
+  comprobar(r.archivos.length === 2 && r.archivos[1] === 'catalogo.json', 'archivos: ' + r.archivos);
+  comprobar(r.texto.includes('Cuenta principal'), 'no abre Ajustes con la cuenta');
+  for (const m of [false, true]) {
+    await movil(m);
+    for (const q of ['?vista=presupuesto', '?vista=tesoreria', '?vista=simulacion', '?tab=conceptos', '?tab=ingresos', '?tab=extras', '?tab=banco']) {
+      await ir(q, 900);
+      comprobar(await ev(`return document.querySelector('#main').textContent.trim().length > 20 && !document.body.textContent.includes('Error al iniciar')`), 'vista vacía o con error: ' + q);
+    }
+  }
+  await ir('?vista=presupuesto', 900);
+  comprobar(await ev(`return !document.querySelector('#main').textContent.includes('cumple los filtros')`), 'un presupuesto vacío habla de filtros');
+  await ir('?vista=tesoreria', 900); await foto('blanco-movil.png');
+  await movil(false); await ir('?vista=presupuesto', 900); await foto('blanco-ordenador.png');
+  return r.archivos.join(' · '); });
+
+await paso('Carpeta con datos a medias: no ofrece empezar en blanco ni toca nada', async () => {
+  const previo = { 'anio-2027.json': '{"anio":2027,"de":"antes"}' };
+  await conCarpeta(previo);
+  await ir('', 1800);
+  const r = await ev(`return { boton: !!document.querySelector('[data-od="blanco"]'), fs: localStorage.getItem('empresa:prueba:onedrive') }`);
+  comprobar(!r.boton, 'ofrece empezar en blanco sobre datos existentes');
+  comprobar(r.fs === JSON.stringify(previo), 'ha cambiado los datos');
+  await ev(`localStorage.clear()`); });
+
 await paso('Sin errores de JavaScript', async () => { comprobar(!errores.length, errores.join(' | ')); });
 console.log(fallos ? `\n${fallos} prueba(s) con fallo` : '\nTodo bien');
 salir();
