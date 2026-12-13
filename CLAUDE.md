@@ -1,6 +1,6 @@
 # Presupuesto empresa: guía para trabajar en el proyecto
 
-Aplicación web para las cuentas de una empresa: presupuesto mensual por banco, huchas para los pagos que no son mensuales, tesorería, simulación, extras, traspasos, tarjetas de crédito e importación de extractos del banco. Se publicará en GitHub Pages: https://ifortanc.github.io/presupuesto-empresa/ (todavía no está activado).
+Aplicación web para las cuentas de una empresa: presupuesto mensual por banco, huchas para los pagos que no son mensuales, tesorería, simulación, extras, traspasos, tarjetas de crédito e importación de extractos del banco. Se publica con GitHub Pages en su propio dominio: https://presupuesto.gaiveranalytics.com/ (el archivo `CNAME` de la raíz no se borra; el DNS se gestiona en Arsys).
 
 Es una copia separada de [presupuesto-casa](https://github.com/ifortanc/presupuesto-casa). Aquí no se hace push ni se abren *pull requests* allí.
 
@@ -14,12 +14,10 @@ Responde y escribe siempre en **castellano**: textos de la app, comentarios del 
 4. **Cambia la versión al publicar.** En `index.html`, sustituye el `?v=AAAAMMDDx` de todos los `<script>` y del `<link>` de estilos por uno nuevo (fecha + letra). Si no, el navegador sigue usando la copia vieja.
 5. **Igual de cuidado en el ordenador y en el móvil.** Todo cambio de una vista se hace en las dos: tabla de 12 meses en el ordenador y vista de un mes en el móvil.
 6. **Commits sin correo del trabajo.** Usa el correo *noreply* de tu cuenta de GitHub (`usuario@users.noreply.github.com`).
-7. **Separada de la de casa.** Las dos se publican en `ifortanc.github.io` y comparten el almacenamiento del navegador:
+7. **Separada de la de casa.** Esta tiene su propio dominio, así que el navegador no comparte datos ni sesiones entre las dos. No la vuelvas a servir desde `ifortanc.github.io`, ni cargues scripts de otras webs. Además se mantiene esta separación:
    - Todo lo que se guarde en `localStorage` o `sessionStorage` empieza por `empresa:` (los datos, por `empresa:datos:`). La caché de `sw.js` es `presupuesto-empresa`.
    - Las copias de seguridad llevan `formato: 'presupuesto-empresa'`; las de casa no se pueden importar, ni al revés.
-   - El `id` del manifiesto es `/presupuesto-empresa/`. Un `id` relativo como `./` se resuelve contra el origen y las dos serían la misma app instalada.
-   - Si traes cambios de casa, revisa estas cuatro cosas; las pruebas fallan si se cuela una clave de casa.
-   - Esto evita que se pisen por accidente, pero **no es una barrera de seguridad**: el código publicado en una puede leer lo que guarda la otra.
+   - El `id` del manifiesto es `/presupuesto-empresa/`. No lo cambies: la app ya instalada se vería como otra distinta.
 
 ## Cómo probar
 
