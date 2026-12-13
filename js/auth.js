@@ -1,11 +1,11 @@
 /*
- * Inicio de sesión con cuenta Microsoft personal (OAuth 2.0, código de autorización con PKCE).
+ * Inicio de sesión con las cuentas de Microsoft 365 de la empresa (OAuth 2.0, código de autorización con PKCE).
  * La página se registra en Microsoft como "aplicación de página única" (SPA): no hay secretos.
  */
 (function (global) {
   'use strict';
 
-  const AUTORIDAD = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
+  const AUTORIDAD = `https://login.microsoftonline.com/${CONFIG.inquilino}/oauth2/v2.0`;
   const AMBITOS = 'Files.ReadWrite.All User.Read offline_access';
   const CLAVE = 'empresa:auth:tokens';
 

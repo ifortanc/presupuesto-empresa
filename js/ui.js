@@ -91,7 +91,7 @@
     location.protocol === 'https:' && !localStorage.getItem('empresa:local:elegido');
   function pantallaBienvenida() {
     pantalla(`<h2>Presupuesto de empresa</h2>
-      <p>Vuestros datos están en OneDrive. Entra con tu cuenta Microsoft para verlos y editarlos desde este dispositivo.</p>
+      <p>Vuestros datos están en OneDrive. Entra con tu cuenta de la empresa para verlos y editarlos desde este dispositivo.</p>
       <div class="fila-botones">
         <button type="button" class="btn" data-od="empezar">Entrar con Microsoft</button>
         <button type="button" class="btn sec" data-od="local">Probar con datos de ejemplo en este dispositivo</button>
@@ -133,7 +133,7 @@
     const conMicrosoft = Storage.almacen === 'onedrive' && Auth.configurado() && Auth.disponible();
     if (!conMicrosoft) {
       if (forzado) return;
-      alert('En este dispositivo los datos no están en OneDrive, así que no se puede quitar el PIN con la cuenta Microsoft. Si lo has olvidado, borra los datos de este sitio en la configuración del navegador.');
+      alert('En este dispositivo los datos no están en OneDrive, así que no se puede quitar el PIN con la cuenta de la empresa. Si lo has olvidado, borra los datos de este sitio en la configuración del navegador.');
       return;
     }
     if (!forzado && !confirm('Para quitar el PIN hay que cerrar la sesión de Microsoft en este dispositivo y volver a entrar escribiendo la contraseña de tu cuenta. ¿Continuar?')) return;
@@ -149,7 +149,7 @@
     const opcMin = [1, 5, 15, 30, 60].map(n => `<option value="${n}" ${n === Bloqueo.minutos ? 'selected' : ''}>${n} minuto${n > 1 ? 's' : ''}</option>`).join('');
     if (!Bloqueo.activo()) {
       return `<p>No hay PIN en este dispositivo.</p>
-        <p class="ayuda">Con un PIN, la aplicación lo pide al abrirla y tras unos minutos sin usarla. Es propio de cada dispositivo: tu pareja pone el suyo en los suyos.</p>
+        <p class="ayuda">Con un PIN, la aplicación lo pide al abrirla y tras unos minutos sin usarla. Es propio de cada dispositivo: cada persona pone el suyo en los suyos.</p>
         <div class="fila-botones"><button type="button" class="btn" data-pin="activar">Poner PIN</button></div>`;
     }
     return `<p>El PIN está <b>activado</b> en este dispositivo. Se pide al abrir la aplicación y tras
@@ -164,7 +164,7 @@
       <h2>${titulo}</h2>
       ${accion !== 'activar' ? campo('actual', 'PIN actual') : ''}
       ${accion !== 'quitar' ? campo('nuevo', 'PIN nuevo (de 4 a 12 cifras)') + campo('repite', 'Repite el PIN nuevo') : ''}
-      ${accion === 'activar' ? '<p class="ayuda" style="margin:0">Si lo olvidas, podrás quitarlo volviendo a entrar con la contraseña de tu cuenta Microsoft.</p>' : ''}
+      ${accion === 'activar' ? '<p class="ayuda" style="margin:0">Si lo olvidas, podrás quitarlo volviendo a entrar con la contraseña de tu cuenta de la empresa.</p>' : ''}
       <div class="acciones">
         <button type="button" class="btn sec" data-accion="cancelar">Cancelar</button>
         <button type="button" class="btn" data-accion="guardar">${accion === 'quitar' ? 'Quitar PIN' : 'Guardar'}</button>
@@ -257,7 +257,7 @@
 
   function pantallaEntrar() {
     pantalla(`<h2>Entrar con Microsoft</h2>
-      <p>Los datos del presupuesto están en OneDrive. Entra con tu cuenta Microsoft para verlos y editarlos.</p>
+      <p>Los datos del presupuesto están en OneDrive. Entra con tu cuenta de la empresa para verlos y editarlos.</p>
       <div class="fila-botones">
         <button type="button" class="btn" data-od="entrar">Entrar con Microsoft</button>
         <button type="button" class="btn sec" data-od="cambiar-cuenta">Entrar con otra cuenta</button>
@@ -277,7 +277,7 @@
       <div class="fila-botones"><button type="button" class="btn" data-od="propia">Usar «${esc(CONFIG.carpetaPorDefecto)}» en mi OneDrive</button></div>
       <h3>Me la han compartido</h3>
       <p class="ayuda">Pega el enlace de la carpeta que te han compartido (el que llega por correo o el que se copia en OneDrive con «Compartir»).</p>
-      <label class="campo">Enlace de la carpeta<input id="odEnlace" placeholder="https://1drv.ms/…" autocomplete="off"></label>
+      <label class="campo">Enlace de la carpeta<input id="odEnlace" placeholder="https://…sharepoint.com/…" autocomplete="off"></label>
       <div class="fila-botones"><button type="button" class="btn" data-od="compartida">Usar la carpeta compartida</button></div>
       <hr>
       <div class="fila-botones">
@@ -1534,7 +1534,7 @@
     if (Storage.enOneDrive()) {
       const c = OneDrive.carpeta;
       return `<p>Los datos se guardan en <b>OneDrive</b>, en la carpeta <b>${esc(c.nombre)}</b>${c.propia ? ' de tu OneDrive' : ' que te han compartido'}. Cada día se guarda una copia en su subcarpeta «copias».</p>
-        ${c.propia ? `<p class="ayuda">Para compartirla con tu pareja: en OneDrive, pulsa «Compartir» sobre la carpeta «${esc(c.nombre)}», escribe el correo de su cuenta Microsoft y deja el permiso para editar. Después, en su móvil u ordenador, que abra esta aplicación, entre con su cuenta y pegue el enlace que le llegue.</p>` : ''}
+        ${c.propia ? `<p class="ayuda">Para compartirla con otra persona de la empresa: en OneDrive, pulsa «Compartir» sobre la carpeta «${esc(c.nombre)}», escribe su correo de la empresa y deja el permiso para editar. Después, en su móvil u ordenador, que abra esta aplicación, entre con su cuenta y pegue el enlace que le llegue.</p>` : ''}
         <div class="fila-botones" style="margin-bottom:10px"><button type="button" class="btn sec" data-od="carpeta">Cambiar de carpeta</button><button type="button" class="btn sec" data-od="desconectar">Cerrar la sesión de Microsoft</button></div>`;
     }
     if (!Auth.configurado()) return '<p class="ayuda">Los datos se guardan en este navegador. La conexión con OneDrive todavía no está configurada.</p>';
@@ -2254,7 +2254,7 @@
     if (!file) return;
     try {
       const obj = JSON.parse(await file.text());
-      if (!confirm(Storage.enOneDrive() ? 'Esto sustituirá TODOS los datos de OneDrive (también los que ve tu pareja) por los de la copia. ¿Continuar?' : 'Esto sustituirá todos los datos de este navegador por los de la copia. ¿Continuar?')) return;
+      if (!confirm(Storage.enOneDrive() ? 'Esto sustituirá TODOS los datos de OneDrive (también los que ven las demás personas) por los de la copia. ¿Continuar?' : 'Esto sustituirá todos los datos de este navegador por los de la copia. ¿Continuar?')) return;
       await Storage.importarTodo(obj);
       S.catalogo = await Storage.leerCatalogo();
       S.anios = await Storage.aniosDisponibles();
@@ -2279,7 +2279,7 @@
       const cat = obj.archivos['catalogo.json'] || {};
       const nuevas = (cat.cuentas || []).filter(c => !S.catalogo.cuentas.some(x => x.id === c.id));
       const lista = anios.map(a => `${a}${S.anios.includes(a) ? ' (sustituye al actual)' : ' (nuevo)'}`).join(', ');
-      const dest = Storage.enOneDrive() ? 'OneDrive (también lo verá tu pareja)' : 'este navegador';
+      const dest = Storage.enOneDrive() ? 'OneDrive (también lo verán las demás personas)' : 'este navegador';
       if (!confirm(`Se cargarán en ${dest} estos años: ${lista}.${nuevas.length ? ' Se añadirán las cuentas: ' + nuevas.map(c => c.nombre).join(', ') + '.' : ''} Los demás años no se tocan. ¿Continuar?`)) return;
       nuevas.forEach(c => S.catalogo.cuentas.push(c));
       (cat.partidas || []).forEach(p => { if (!S.catalogo.partidas.includes(p)) S.catalogo.partidas.push(p); });

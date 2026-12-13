@@ -42,7 +42,7 @@ Pasa las dos pruebas antes de abrir una *pull request*. Si cambias un cálculo o
 | `js/calc.js` | **Motor de cálculo** (`Calc`): huchas, presupuesto por banco, tesorería, diario, tarjetas, paso de año y simulación. No toca el DOM. |
 | `js/ui.js` | Interfaz (vistas, tablas, diálogos, filtros, móvil). Estado en `S`, filtros en `F`. |
 | `js/storage.js` | Guardado: `Storage.Local` (localStorage) o OneDrive, con la misma interfaz. |
-| `js/onedrive.js`, `js/auth.js`, `js/config.js` | Inicio de sesión Microsoft (PKCE) y lectura y escritura en OneDrive por Microsoft Graph. Los conflictos se controlan con eTag: se avisa y se recarga, nunca se pisa. |
+| `js/onedrive.js`, `js/auth.js`, `js/config.js` | Inicio de sesión Microsoft (PKCE) con las cuentas de Microsoft 365 de la empresa (`clientId` e `inquilino` en `config.js`) y lectura y escritura en OneDrive por Microsoft Graph. Los conflictos se controlan con eTag: se avisa y se recarga, nunca se pisa. |
 | `js/banco.js`, `js/xls.js` | Lectura de extractos (.xls y .csv) y emparejamiento con gastos, ingresos, traspasos y cargos de tarjeta. |
 | `js/bloqueo.js` | PIN por dispositivo. |
 | `js/demo.js` | Datos de demostración de una empresa inventada. |
